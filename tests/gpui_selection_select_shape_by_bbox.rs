@@ -23,7 +23,6 @@ use gauss_core::test_helpers::square_shape;
 use gpui::{Modifiers, MouseButton, TestAppContext, point, px};
 use mutable_scenario_data::with_mut_scenario_data;
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use support::{ScenarioContext, ScenarioStateCleanup, require_point, with_state, with_visual_cx};
 use test_support::{TestSupportError, math};
 
@@ -111,5 +110,4 @@ fn only_square_is_selected() -> Result<(), TestSupportError> {
     name = "Clicking inside a shape bounding box selects it",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn select_shape_by_bbox(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

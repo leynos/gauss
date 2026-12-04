@@ -24,7 +24,6 @@ use gauss::model::{SelItem, Shape, Vec2};
 use gpui::{Modifiers, MouseButton, Pixels, Point, TestAppContext, point, px};
 use history_bdd_support::{DurableShell, missing};
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use test_support::{TestSupportError, math};
 
 #[derive(Default)]
@@ -201,5 +200,4 @@ fn history_gained_one(
     name = "Dragging a shape creates one undo entry and undo restores it",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn drag_shape_scenario(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

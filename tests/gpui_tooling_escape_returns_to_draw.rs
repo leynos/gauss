@@ -10,7 +10,6 @@ mod shared_steps;
 mod state;
 
 use rstest_bdd_macros::scenario;
-use serial_test::serial;
 use state::{ScenarioStateCleanup, scenario_state_cleanup};
 
 struct SharedStepState;
@@ -24,7 +23,6 @@ impl shared_steps::SharedStepStateMarker for SharedStepState {
     name = "Escape in manipulate mode returns to draw mode",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn escape_returns_to_draw(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -32,5 +30,4 @@ fn escape_returns_to_draw(#[from(scenario_state_cleanup)] _cleanup: ScenarioStat
     name = "Escape cancels a manipulate drag preview without a history commit",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn escape_cancels_drag_preview(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

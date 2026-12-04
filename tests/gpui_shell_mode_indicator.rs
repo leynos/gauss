@@ -15,7 +15,6 @@ use expect_equal_support::expect_equal;
 use gauss::ui::Phase0Shell;
 use gpui::TestAppContext;
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use support::{ScenarioStateCleanup, fresh_shell_with, with_shell};
 use test_support::TestSupportError;
 
@@ -69,7 +68,6 @@ fn mode_indicator_reads(
     name = "Mode indicator follows tool and edge mode",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn mode_indicator_follows_tool_and_edge_mode(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {

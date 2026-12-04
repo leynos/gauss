@@ -8,7 +8,6 @@ mod keybinding_steps;
 mod state;
 
 use rstest_bdd_macros::scenario;
-use serial_test::serial;
 use state::{ScenarioStateCleanup, scenario_state_cleanup};
 
 #[scenario(
@@ -16,7 +15,6 @@ use state::{ScenarioStateCleanup, scenario_state_cleanup};
     name = "UI initialization registers action bindings",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn ui_init_registers_bindings(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -24,7 +22,6 @@ fn ui_init_registers_bindings(#[from(scenario_state_cleanup)] _cleanup: Scenario
     name = "Select all selects every shape",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn select_all(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -32,7 +29,6 @@ fn select_all(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
     name = "Deselect all clears the selection",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn deselect_all(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -40,7 +36,6 @@ fn deselect_all(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) 
     name = "Activating the pen tool switches to draw mode",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn activate_pen_tool(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -48,7 +43,6 @@ fn activate_pen_tool(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateClea
     name = "Activating the select tool switches to manipulate mode",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn activate_select_tool(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -56,7 +50,6 @@ fn activate_select_tool(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateC
     name = "Activating the select tool clears the active draw shape",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn select_tool_clears_active_shape(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {
 }
 
@@ -65,7 +58,6 @@ fn select_tool_clears_active_shape(#[from(scenario_state_cleanup)] _cleanup: Sce
     name = "Tab toggles the edge mode in draw mode",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn tab_toggles_edge_mode(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -73,5 +65,4 @@ fn tab_toggles_edge_mode(#[from(scenario_state_cleanup)] _cleanup: ScenarioState
     name = "Tab does not toggle the draw edge mode in manipulate mode",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn tab_is_noop_in_manipulate_mode(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

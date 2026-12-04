@@ -10,7 +10,6 @@ mod shared_steps;
 mod state;
 
 use rstest_bdd_macros::scenario;
-use serial_test::serial;
 use state::{ScenarioStateCleanup, scenario_state_cleanup};
 
 struct SharedStepState;
@@ -24,5 +23,4 @@ impl shared_steps::SharedStepStateMarker for SharedStepState {
     name = "Tab switches to Bezier auto and synthesizes handles",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn draw_bezier_auto(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

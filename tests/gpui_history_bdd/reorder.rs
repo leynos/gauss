@@ -9,7 +9,6 @@
 use gpui::TestAppContext;
 use rstest_bdd::Slot;
 use rstest_bdd_macros::{ScenarioState, given, scenario, then, when};
-use serial_test::serial;
 
 use super::*;
 use crate::history_bdd_support::{DurableShell, missing};
@@ -215,5 +214,4 @@ fn undo_last_document_change(
     name = "Lowering and raising shapes are undoable",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn reorder_history(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

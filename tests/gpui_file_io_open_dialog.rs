@@ -27,7 +27,6 @@ use gauss::{
 use gpui::TestAppContext;
 use path_prompt::{assert_no_path_prompt, assert_path_prompt};
 use rstest_bdd_macros::{scenario, then, when};
-use serial_test::serial;
 use temp_svg::TempSvgFile;
 use test_support::TestSupportError;
 
@@ -342,7 +341,6 @@ fn open_error_reports_namespace(
     name = "Open loads the selected SVG",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn open_selected_svg(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -350,7 +348,6 @@ fn open_selected_svg(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateClea
     name = "Open loads resource definitions and paint references",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn open_resources(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -358,7 +355,6 @@ fn open_resources(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup
     name = "Open reports a missing resource reference",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn open_missing_resource(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -366,7 +362,6 @@ fn open_missing_resource(#[from(scenario_state_cleanup)] _cleanup: ScenarioState
     name = "Open accepts the canonical Gauss metadata namespace",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn open_canonical_metadata(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -374,5 +369,4 @@ fn open_canonical_metadata(#[from(scenario_state_cleanup)] _cleanup: ScenarioSta
     name = "Open rejects a non-canonical Gauss metadata prefix",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn open_noncanonical_prefix(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
