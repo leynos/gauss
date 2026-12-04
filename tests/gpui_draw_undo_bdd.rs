@@ -11,8 +11,8 @@
 //! also needs mutable access to the harness-provided [`gpui::TestAppContext`].
 //! The v0.6 `StepContext` cannot lend two mutable borrows in one step, so the
 //! durable handles live in a `thread_local!` cell (the interim stateful-GPUI
-//! playbook) rather than a second fixture. Each such scenario is `#[serial]`
-//! and observes a two-sided reset protocol: a reset before the first assignment
+//! playbook) rather than a second fixture. Each such scenario
+//! observes a two-sided reset protocol: a reset before the first assignment
 //! of fresh handles, and a `Drop`-based reset after the scenario ends.
 //!
 //! Steps and their helpers are fallible: they propagate failures with `?` or an
@@ -70,7 +70,6 @@ use gpui::{
 };
 use rstest::fixture;
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use test_support::{TestSupportError, TestSupportResult};
 
 /// Durable, per-scenario handles shared across steps.
@@ -100,7 +99,7 @@ fn reset_state_after_scenario() {
 }
 
 fn reset_state_before_assignment() {
-    // Reset before assigning the next scenario's handles so a reused serial
+    // Reset before assigning the next scenario's handles so a reused
     // test thread cannot observe handles left by a failed or skipped scenario.
     reset_state_after_scenario();
 }
@@ -255,7 +254,6 @@ fn draw_shape_absent(
     name = "Draw clicks add anchors and undo removes them",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 // Kept unit-returning: a fallible scenario return also works under 0.6.0 (the
 // generated GPUI boundary consumes it and panics on `Err`), but the macro
 // erases the declared return type, so the trailing `Ok(())` would need an

@@ -20,7 +20,6 @@ use gauss::model::{Document, SelItem, Selection, ShapeId, Vec2};
 use gauss_core::test_helpers::square_shape;
 use gpui::{TestAppContext, point, px};
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use support::{ScenarioContext, ScenarioStateCleanup, require_point, with_state, with_visual_cx};
 use test_support::TestSupportError;
 
@@ -110,5 +109,4 @@ fn selection_is_empty(
     name = "Clicking empty space clears selection",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn clear_selection(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

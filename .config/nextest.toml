@@ -60,9 +60,6 @@ store-success-output = true
 store-failure-output = true
 
 [test-groups]
-# GPUI tests are heavyweight and should run serially
-gpui = { max-threads = 1 }
-
 # BDD tests can run in parallel but may need more time
 bdd = { max-threads = 4 }
 
@@ -94,9 +91,8 @@ retries = 0
 slow-timeout = { period = "60s" }
 
 [[profile.default.overrides]]
-# GPUI tests need more time and serial execution
+# GPUI tests need more time
 filter = 'test(gpui)'
-test-group = 'gpui'
 slow-timeout = { period = "120s" }
 threads-required = 1
 

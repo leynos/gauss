@@ -14,7 +14,6 @@ use gauss::{
 use gpui::{Entity, TestAppContext};
 use rstest::fixture;
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use test_support::TestSupportError;
 
 #[derive(Default)]
@@ -33,7 +32,7 @@ struct ScenarioState {
 // not the fixture value. See docs/rstest-bdd-users-guide.md ("stateful GPUI
 // scenarios") and the identical pattern in tests/gpui_draw_undo_bdd.rs. The
 // thread-local shape is retired by the rstest-bdd v0.7.0 redesign. Each such
-// scenario is `#[serial]` and resets on both sides (before assigning fresh
+// scenario resets on both sides (before assigning fresh
 // handles and via a `Drop` guard after the scenario).
 thread_local! {
     static SCENARIO_STATE: RefCell<ScenarioState> = RefCell::new(ScenarioState::default());
@@ -228,7 +227,6 @@ fn mode_status_omits_edge_mode(
     name = "Default English catalogue localizes the mode status",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn default_english_catalogue(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -236,7 +234,6 @@ fn default_english_catalogue(#[from(scenario_state_cleanup)] _cleanup: ScenarioS
     name = "Injected French catalogue localizes the mode status",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn injected_french_catalogue(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -244,7 +241,6 @@ fn injected_french_catalogue(#[from(scenario_state_cleanup)] _cleanup: ScenarioS
     name = "Switching locale updates the mode status",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn switching_locale(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -252,7 +248,6 @@ fn switching_locale(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateClean
     name = "Missing French message falls back to the default locale",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn missing_french_message(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -260,5 +255,4 @@ fn missing_french_message(#[from(scenario_state_cleanup)] _cleanup: ScenarioStat
     name = "Manipulate mode omits the edge mode from the status",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn manipulate_mode_status(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

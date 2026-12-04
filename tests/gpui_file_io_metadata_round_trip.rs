@@ -26,7 +26,6 @@ use gauss::{
 use gauss_core::test_helpers::shape_id_from_seed;
 use gpui::TestAppContext;
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use temp_svg::TempSvgFile;
 use test_support::TestSupportError;
 
@@ -337,7 +336,6 @@ fn shell_metadata_contains_project(
     name = "Save preserves the Gauss shape identifier",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn save_preserves_shape_id(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -345,7 +343,6 @@ fn save_preserves_shape_id(#[from(scenario_state_cleanup)] _cleanup: ScenarioSta
     name = "Save preserves the Gauss metadata block",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn save_preserves_metadata(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -353,7 +350,6 @@ fn save_preserves_metadata(#[from(scenario_state_cleanup)] _cleanup: ScenarioSta
     name = "Open restores the Gauss shape identifier",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn open_restores_shape_id(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -361,5 +357,4 @@ fn open_restores_shape_id(#[from(scenario_state_cleanup)] _cleanup: ScenarioStat
     name = "Open restores the Gauss metadata block",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn open_restores_metadata(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

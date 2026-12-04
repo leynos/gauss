@@ -8,7 +8,6 @@
 
 use gpui::TestAppContext;
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 
 use super::*;
 use crate::history_bdd_support::{DurableShell, missing};
@@ -316,7 +315,6 @@ fn active_group_remains_closable(
     name = "Grouped document commands collapse to one undo step",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn grouped_commands(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 /// Run the invalid end-without-begin feature scenario.
@@ -325,7 +323,6 @@ fn grouped_commands(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateClean
     name = "Ending a group without beginning one preserves history",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn end_without_begin(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 /// Run the nested-group rejection feature scenario.
@@ -334,5 +331,4 @@ fn end_without_begin(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateClea
     name = "Beginning a nested group preserves history",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn nested_group(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

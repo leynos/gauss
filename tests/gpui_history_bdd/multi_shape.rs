@@ -8,7 +8,6 @@
 use gauss::model::{Document, SelItem, Shape, ShapeId, Vec2};
 use gpui::{Modifiers, MouseButton, TestAppContext, px};
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use test_support::{TestSupportError, TestSupportResult, math};
 
 use crate::{
@@ -204,5 +203,4 @@ fn history_gained_one(
     name = "Dragging multiple shapes creates one undo entry and undo restores them",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn multi_shape_drag_scenario(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

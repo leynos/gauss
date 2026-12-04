@@ -8,7 +8,6 @@
 
 use gpui::TestAppContext;
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 
 use super::*;
 
@@ -201,7 +200,6 @@ fn closing_group_preserves_state(
     name = "Undo while a command group is active preserves state",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn undo_while_active(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 /// Run the active-group redo preservation feature scenario.
@@ -210,7 +208,6 @@ fn undo_while_active(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateClea
     name = "Redo while a command group is active preserves state",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn redo_while_active(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[cfg(test)]
@@ -221,7 +218,6 @@ mod tests {
 
     /// Ensure history-error reads can re-enter scenario state safely.
     #[test]
-    #[serial]
     fn history_error_read_can_reenter_scenario_state() {
         reset_state();
         let _cleanup = ScenarioStateCleanup;
