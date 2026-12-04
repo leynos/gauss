@@ -328,13 +328,12 @@ The root package owns the GPUI integration tests under `tests/`. The GPUI
 behavioural test pattern uses `rstest-bdd` scenarios with the first-party
 `rstest_bdd_harness_gpui::GpuiHarness` to inject a `gpui::TestAppContext`.
 
-The root `Cargo.toml` declares the three supporting development dependencies:
+The root `Cargo.toml` declares the supporting development dependencies:
 
 ```toml
 [dev-dependencies]
 proptest = "1.11.0"
 rstest-bdd-harness-gpui = "0.6.0"
-serial_test = "3"
 ```
 
 Use `proptest` for property-based tests where helper contracts must hold across
@@ -355,19 +354,19 @@ test attribute:
 
 ```rust,no_run
 use rstest_bdd_macros::scenario;
-use serial_test::serial;
 
 #[scenario(
     path = "tests/features/draw_undo.feature",
     name = "Draw clicks add anchors and undo removes them",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn draw_undo_scenario() {}
 ```
 
-`#[serial]` protects stateful GPUI scenarios that share process-local test
-state. Keep the scenario binding small; place the fixture-backed step
+Stateful GPUI scenarios keep their durable handles in thread-local state and
+reset it before and after each scenario, so they need no `#[serial]` lock:
+libtest runs each parallel test on its own thread and nextest on its own
+process. Keep the scenario binding small; place the fixture-backed step
 definitions and any durable `Entity` or window-handle state in the same test
 module. See `tests/gpui_draw_undo_bdd.rs` for the complete working pattern.
 
@@ -421,7 +420,7 @@ Include only the support modules that a test binary uses. Use a path attribute
 such as `#[path = "shell_bdd/support.rs"]`. Selective inclusion keeps
 unused-helper checks effective and avoids adding the complete shell support
 surface to every GPUI integration test. Each stateful scenario must accept the
-cleanup fixture and remain `#[serial]`.
+cleanup fixture.
 
 ### Integration-test inventory validation
 
@@ -462,12 +461,13 @@ rebuilds its short-lived visual context with
 `shell.with_visual(cx, |visual_cx, entity| { ... })`. Use `shell.entity()` only
 for reads that do not need a visual context.
 
-Mark every history scenario with `#[serial]`. The GPUI harness and the
-thread-local state are process-local, so serial execution keeps scenarios from
-overlapping. Reset the state before a scenario through an rstest fixture, and
-reset it again when that fixture's cleanup guard is dropped. Setup steps may
-also call `reset_state()` before replacing the state, but they must never hold
-the state-cell borrow while using the injected `TestAppContext`.
+Do not mark history scenarios `#[serial]`: the state is thread-local, so
+parallel scenarios never overlap. Reset the state before a scenario through an
+rstest fixture, and reset it again when that fixture's cleanup guard is
+dropped, so a reused thread (for example under `--test-threads=1`) cannot
+observe leftover handles. Setup steps may also call `reset_state()` before
+replacing the state, but they must never hold the state-cell borrow while using
+the injected `TestAppContext`.
 
 The essential shape is:
 
@@ -491,7 +491,6 @@ fn state_cleanup() -> StateCleanup {
     name = "Dragging an anchor creates one undo entry and undo restores it",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn drag_anchor_history(#[from(state_cleanup)] _cleanup: StateCleanup) {}
 ```
 
@@ -541,7 +540,6 @@ fn shell() -> Result<DurableShell, TestSupportError> {
     name = "Clicking Save opens the save prompt",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn clicking_save_opens_prompt(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 ```
 
