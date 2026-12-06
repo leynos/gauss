@@ -55,6 +55,7 @@ extend-ignore-re = [
     "\\{color\\}",
     "`(?:AXDescription|AXGroup|AXRole|AXLabel)`",
     "`Catalog(?:::[^`]+)?`",
+    "`Localizer(?:::[^`]+)?`",
     "`catalog\\.rs`",
     "`color`",
     "`install-mold`",

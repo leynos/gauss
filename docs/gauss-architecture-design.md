@@ -1524,6 +1524,28 @@ for its locale. Lookup checks the requested locale before falling back to the
 default. If neither has the message, it returns `I18nError::MessageNotFound`
 with the effective locale.
 
+Translated catalogues are compile-time Rust tables in
+`src/i18n/catalog/locales/`, one module per locale. The private `SHIPPED`
+registry in `src/i18n/catalog/locales/mod.rs` pairs each BCP 47 tag with its
+table; `Catalog::shipped_tags` and `Catalog::for_locale` expose the registry,
+and `Localizer::with_shipped_catalogs` builds a localizer containing the source
+catalogue plus every translation. `Localizer::default` uses that constructor,
+while `Localizer::new` remains the source-only constructor for callers that
+need no translations.
+
+Locale selection is exact after `Locale`'s lowercase normalization. There is no
+region or script alias table: `fr-CA` falls back to `en-GB` rather than
+borrowing `fr`. `en-US`, `es-419`, `es-ES`, `pt-BR`, `pt-PT`, `zh-Hans`, and
+`zh-Hant` therefore remain distinct catalogues. The user interface does not yet
+expose locale selection; `Phase0Shell` defaults to `en-GB`.
+
+The translated catalogues are machine-drafted and await native-speaker review.
+Their key and placeholder parity with the source is enforced by unit tests, not
+by a build script. Voice, terminology, and the contribution workflow are
+documented in the [localization style guide](localization-styleguide.md), the
+[localization glossary](localization-glossary.md), and the
+[translator guide](translators-guide.md).
+
 ______________________________________________________________________
 
 ## 13. Scriptability Architecture (RustPython + LLM control)

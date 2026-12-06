@@ -18,6 +18,9 @@ accepted = []
 ignore = [
     "`(?:AXDescription|AXGroup|AXRole|AXLabel)`",
     "`Catalog(?:::[^`]+)?`",
+    # `Localizer` API names contain the American `catalogs` spelling; they are
+    # identifiers quoted in code spans, not en-GB prose.
+    "`Localizer(?:::[^`]+)?`",
     "`catalog\\.rs`",
     "`color`",
     "`resize_canvas_not_present_when_maximised`",

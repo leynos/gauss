@@ -606,6 +606,15 @@ while making each responsibility easier to maintain. The boundary is
 implemented in `src/i18n/mod.rs`, `src/i18n/catalog/mod.rs`, and
 `src/i18n/catalog/localizer.rs`.
 
+Shipped translations are compile-time tables in `src/i18n/catalog/locales/`,
+one module per tag. The private `SHIPPED` registry in `locales/mod.rs` is the
+single source of locale tags; `Catalog::shipped_tags` exposes it, and
+`Localizer::with_shipped_catalogs` builds a localizer from it.
+`locales/tests.rs` checks tag order against an independent oracle, source key
+parity, duplicate keys, placeholder parity, and lookup. When adding a locale,
+update the module, the registry, the test oracle, and the localization glossary
+together. The translator-facing workflow is in `docs/translators-guide.md`.
+
 ## The build standard
 
 Development, test, lint, and typecheck builds use the `mold` linker on Linux;

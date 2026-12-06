@@ -2,8 +2,9 @@
 
 use std::collections::HashMap;
 
-use super::MessageId;
+use super::{Locale, MessageId};
 
+mod locales;
 mod localizer;
 
 pub use localizer::Localizer;
@@ -49,6 +50,73 @@ impl Catalog {
     /// ```
     #[must_use]
     pub const fn from_messages(messages: HashMap<String, String>) -> Self { Self { messages } }
+
+    /// Create a catalog from a slice of borrowed message key-value pairs.
+    ///
+    /// The shipped catalogues under `catalog/locales` use this constructor so
+    /// that each translation remains a reviewable compile-time table.
+    ///
+    /// # Examples
+    ///
+    /// ```text
+    /// let catalog = Catalog::from_entries(&[("greeting", "Hello")]);
+    /// assert_eq!(catalog.get(&MessageId::from("greeting")), Some("Hello"));
+    /// ```
+    #[must_use]
+    pub(crate) fn from_entries(entries: &[(&str, &str)]) -> Self {
+        let messages = entries
+            .iter()
+            .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+            .collect();
+        Self::from_messages(messages)
+    }
+
+    /// Return the BCP 47 tags of the message catalogues Gauss ships.
+    ///
+    /// The source locale `en-GB` is not included because
+    /// [`Catalog::default_en_gb`] always provides it.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use gauss::i18n::Catalog;
+    ///
+    /// let tags = Catalog::shipped_tags();
+    /// assert!(tags.contains(&"cy"), "Welsh should be a shipped tag");
+    /// assert!(!tags.contains(&"en-GB"), "en-GB is the source locale");
+    /// ```
+    #[must_use]
+    pub fn shipped_tags() -> Vec<&'static str> {
+        locales::SHIPPED.iter().map(|(tag, _)| *tag).collect()
+    }
+
+    /// Create the catalogue Gauss ships for `locale`, if one exists.
+    ///
+    /// Matching is exact after [`Locale`]'s lowercase normalization. A regional
+    /// or script variant without its own catalogue, such as `fr-CA`, returns
+    /// `None` rather than borrowing the `fr` catalogue; [`Localizer`] then
+    /// falls back to `en-GB`.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use gauss::i18n::{Catalog, Locale, MessageId};
+    ///
+    /// let welsh = Locale::from_language_tag("cy");
+    /// let catalog = Catalog::for_locale(&welsh).expect("Welsh catalogue ships");
+    /// assert_eq!(
+    ///     catalog.get(&MessageId::tool_mode_draw()),
+    ///     Some("Llunio"),
+    ///     "Welsh catalogue should translate the draw label",
+    /// );
+    /// ```
+    #[must_use]
+    pub fn for_locale(locale: &Locale) -> Option<Self> {
+        locales::SHIPPED
+            .iter()
+            .find(|(tag, _)| tag.eq_ignore_ascii_case(locale.as_ref()))
+            .map(|(_, entries)| Self::from_entries(entries))
+    }
 
     /// Look up a message by its identifier.
     ///

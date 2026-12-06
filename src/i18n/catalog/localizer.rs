@@ -65,14 +65,17 @@ impl Localizer {
         }
     }
 
-    /// Create a default localizer with only the en-GB catalogue.
+    /// Create a localizer with only the en-GB catalogue.
+    ///
+    /// Use [`Localizer::with_shipped_catalogs`] when translated catalogues
+    /// should be available as well.
     ///
     /// # Examples
     ///
     /// ```rust
     /// use gauss::i18n::{Locale, Localizer, MessageId};
     ///
-    /// let localizer = Localizer::default();
+    /// let localizer = Localizer::new();
     /// let msg = localizer.lookup(&Locale::en_gb(), &MessageId::tool_mode_draw());
     /// assert!(msg.is_ok());
     /// ```
@@ -80,6 +83,39 @@ impl Localizer {
     pub fn new() -> Self {
         let mut catalogs = HashMap::new();
         catalogs.insert(Locale::en_gb(), Catalog::default_en_gb());
+        Self::with_catalogs(catalogs, Locale::en_gb())
+    }
+
+    /// Create a localizer containing every catalogue Gauss ships.
+    ///
+    /// The `en-GB` source catalogue is always present and remains the default,
+    /// so a message missing from a shipped translation falls back to English.
+    /// Locale selection is exact after [`Locale`]'s lowercase normalization;
+    /// a tag without its own catalogue falls back to `en-GB`.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use gauss::i18n::{Locale, Localizer, MessageId};
+    ///
+    /// let localizer = Localizer::with_shipped_catalogs();
+    /// let welsh = Locale::from_language_tag("cy");
+    /// assert_eq!(
+    ///     localizer
+    ///         .lookup(&welsh, &MessageId::tool_mode_draw())
+    ///         .expect("Welsh catalogue ships"),
+    ///     "Llunio",
+    /// );
+    /// ```
+    #[must_use]
+    pub fn with_shipped_catalogs() -> Self {
+        let mut catalogs = HashMap::from([(Locale::en_gb(), Catalog::default_en_gb())]);
+        for &(tag, entries) in super::locales::SHIPPED {
+            catalogs.insert(
+                Locale::from_language_tag(tag),
+                Catalog::from_entries(entries),
+            );
+        }
         Self::with_catalogs(catalogs, Locale::en_gb())
     }
 
@@ -168,5 +204,5 @@ impl Localizer {
 }
 
 impl Default for Localizer {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self { Self::with_shipped_catalogs() }
 }
