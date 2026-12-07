@@ -94,7 +94,10 @@ fn is_python_test(arguments: &[String]) -> bool {
 /// release publish-intent route earns its place because that resolver gates
 /// the release job's `if:`, so a silent regression there would upload assets.
 const REVIEWED_PYTEST_SCRIPTS: &[&[&str]] = &[
-    &["scripts/tests/test_spelling_exceptions.py"],
+    &[
+        "scripts/tests/test_localization_spelling_exceptions.py",
+        "scripts/tests/test_spelling_exceptions.py",
+    ],
     &[
         "scripts/tests/test_integration_test_inventory.py",
         "scripts/tests/test_integration_test_inventory_cli.py",

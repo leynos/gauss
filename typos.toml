@@ -76,6 +76,31 @@ extend-ignore-re = [
     "switch from mold to lld or ld",
 ]
 
+[type.markdown]
+extend-glob = [
+    "*.md",
+]
+extend-ignore-re = [
+    "American `Center`",
+    "`Align Center`",
+    "`Aligner sur la grille`",
+    "`Bézier \\(automatico\\)`",
+    "`Contur`",
+    "`Erro da interface da aplicação: \\{error\\}`",
+    "`Erro da interface da aplicação`",
+    "`Erro do shell do aplicativo: \\{error\\}`",
+    "`Erro do shell do aplicativo`",
+    "`Manipulare`",
+    "`Maximise`",
+    "`Minimise`",
+    "`Rata Tengah Vertikal`",
+    "`\\[MAXIMISED\\]`",
+    "`catalog` \\(only in an American-English catalogue\\)",
+    "`with_shipped_catalogs\\(\\)`",
+    "`zonder titel`",
+    "formal `Sie`",
+]
+
 [default.extend-words]
 "ASO" = "ASO"
 "absolutisable" = "absolutizable"

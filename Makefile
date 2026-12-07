@@ -182,11 +182,15 @@ integration-test-inventory-pytest: ## Test the inventory checker
 		python -m pytest $(INTEGRATION_TEST_INVENTORY_TESTS) \
 		-c /dev/null --rootdir=. -p no:cacheprovider
 
+SPELLING_EXCEPTION_TESTS = \
+	scripts/tests/test_localization_spelling_exceptions.py \
+	scripts/tests/test_spelling_exceptions.py
+
 spelling-exceptions-test: ## Test that local spelling exceptions are exact patterns
 	@PYTHONPATH=scripts HYPOTHESIS_STORAGE_DIRECTORY=/tmp/gauss-hypothesis \
 		$(UV_ENV) $(UV) run --no-project --python 3.13 \
 		--with pytest==9.0.2 --with hypothesis==6.151.9 \
-		python -m pytest scripts/tests/test_spelling_exceptions.py \
+		python -m pytest $(SPELLING_EXCEPTION_TESTS) \
 		-c /dev/null --rootdir=. -p no:cacheprovider
 
 .PHONY: release-publish-intent-test release-publish-intent-format \
