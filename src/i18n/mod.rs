@@ -17,6 +17,14 @@
 //! - [`Catalog`]: Storage for locale-specific message translations.
 //! - [`Localizer`]: Service that provides lookup with automatic fallback.
 //!
+//! # Shipped catalogues
+//!
+//! Gauss ships 34 translated catalogues under `src/i18n/catalog/locales/`.
+//! [`Catalog::shipped_tags`] lists their tags, and
+//! [`Localizer::with_shipped_catalogs`] builds a localizer containing them.
+//! The catalogues are machine-drafted and await native-speaker review; see
+//! `docs/translators-guide.md` for the contribution workflow.
+//!
 //! # Example
 //!
 //! ```rust

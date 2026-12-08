@@ -44,6 +44,12 @@ This index groups Gauss documentation by its purpose and audience.
 
 - [Documentation style guide](documentation-style-guide.md) — Follow the
   project's documentation conventions.
+- [Localization style guide](localization-styleguide.md) — Write Gauss
+  user-facing text and translate it without changing voice or meaning.
+- [Localization glossary](localization-glossary.md) — Check source terminology
+  and the per-locale register and term decisions.
+- [Translator guide](translators-guide.md) — Translate, register, and validate
+  a message catalogue.
 - [Scripting standards](scripting-standards.md) — Follow conventions for
   project scripts.
 - [Refactoring guide](complexity-antipatterns-and-refactoring-strategies.md) —

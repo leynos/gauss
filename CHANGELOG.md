@@ -10,6 +10,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Behaviour change:** `Localizer::default()` now loads every shipped
+  catalogue and matches `Localizer::with_shipped_catalogs()`;
+  `Localizer::new()` remains source-only. Lookup is exact after lowercasing, so
+  an unshipped tag such as `fr-CA` falls back to `en-GB`. Consumers that relied
+  on source-only defaults should call `Localizer::new()`. See
+  [localization for library consumers][localization-consumers].
+
 - **Breaking:** Stop exporting Make's `RUST_FLAGS` input; callers that need
   compiler flags for child tools must set `RUSTFLAGS` or pass
   `RUST_FLAGS=value` to recursive Make. Add `NEXTEST_FLAGS` for direct Nextest
@@ -61,4 +68,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 `SetStrokeColor` and `SetFillColor`; persisted identifiers are unchanged.
 
 [colour-migration]: docs/developers-guide.md#colour-api-migration
+[localization-consumers]: docs/users-guide.md#localization
 [pr-240]: https://github.com/leynos/gauss/pull/240

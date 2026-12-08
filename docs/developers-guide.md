@@ -238,24 +238,36 @@ narrow patterns rather than bare accepted words.
 
 `make spelling-exceptions-test` is the regression test for that rule. It is a
 prerequisite of `make test`, and runs
-`scripts/tests/test_spelling_exceptions.py` with
+`scripts/tests/test_spelling_exceptions.py` and
+`scripts/tests/test_localization_spelling_exceptions.py` with
 `uv run --no-project --python 3.13 --with pytest==9.0.2 --with
 hypothesis==6.151.9`.
 The `--with` options provision both test dependencies ephemerally, without a
 project environment. The target sets
 `HYPOTHESIS_STORAGE_DIRECTORY=/tmp/gauss-hypothesis` so Hypothesis stores its
-example database in temporary storage outside the repository. The test module
-lists the four exempted terms (the linker name, the level-of-detail
-abbreviation and the Spanish example word). It fails if one of them is accepted
-as a bare word, if a current use in tracked Markdown lies outside an exact
-ignore pattern, or if a pattern hides an unrelated use. Add a pattern for each
-new legitimate use rather than accepting the word. Property tests vary
-whitespace in the four approved migration contexts and generate near misses,
-including mismatched pairs, altered identifiers, malformed backtick boundaries,
-line breaks and unrelated prose or source references. They check that approved
-contexts remain covered and unrelated tokens remain visible. The test also runs
-the pinned `typos-config-builder gate` over a scratch repository with a copy of
-the overlay, so it needs network access to fetch the shared dictionary and the
+example database in temporary storage outside the repository. The
+`test_spelling_exceptions` module lists the four exempted terms (the linker
+name, the level-of-detail abbreviation and the Spanish example word). It fails
+if one of them is accepted as a bare word, if a current use in tracked Markdown
+lies outside an exact ignore pattern, or if a pattern hides an unrelated use.
+Add a pattern for each new legitimate use rather than accepting the word.
+
+Some quoted material belongs only in documentation: a foreign-language
+catalogue value, a deliberate counterexample, or an externally fixed API name.
+List those exact expressions under `[patterns] markdown_only` in
+`typos.local.toml`. The builder withholds them from the global ignore set and
+renders them under `[type.markdown]`, so the same token in Rust source or in
+English prose is still checked. The localization regression module proves each
+quoted literal passes while an unrelated prose use and an adjacent typo still
+fail.
+
+Property tests vary whitespace in the four approved migration contexts and
+generate near misses, including mismatched pairs, altered identifiers,
+malformed backtick boundaries, line breaks and unrelated prose or source
+references. They check that approved contexts remain covered and unrelated
+tokens remain visible. The test also runs the pinned
+`typos-config-builder gate` over a scratch repository with a copy of the
+overlay, so it needs network access to fetch the shared dictionary and the
 builder, as `make spelling` does.
 
 ## Coverage ownership
@@ -605,6 +617,15 @@ focused modules keep the implementation within the 400-line source-file budget
 while making each responsibility easier to maintain. The boundary is
 implemented in `src/i18n/mod.rs`, `src/i18n/catalog/mod.rs`, and
 `src/i18n/catalog/localizer.rs`.
+
+Shipped translations are compile-time tables in `src/i18n/catalog/locales/`,
+one module per tag. The private `SHIPPED` registry in `locales/mod.rs` is the
+single source of locale tags; `Catalog::shipped_tags` exposes it, and
+`Localizer::with_shipped_catalogs` builds a localizer from it.
+`locales/tests.rs` checks tag order against an independent oracle, source key
+parity, duplicate keys, placeholder parity, and lookup. When adding a locale,
+update the module, the registry, the test oracle, and the localization glossary
+together. The translator-facing workflow is in `docs/translators-guide.md`.
 
 ## The build standard
 

@@ -17,7 +17,6 @@ accepted = []
 # weakening prose spelling checks. These patterns match only exact code spans.
 ignore = [
     "`(?:AXDescription|AXGroup|AXRole|AXLabel)`",
-    "`Catalog(?:::[^`]+)?`",
     "`catalog\\.rs`",
     "`color`",
     "`resize_canvas_not_present_when_maximised`",
@@ -47,6 +46,44 @@ ignore = [
     "(?m)^\\|[ \\t]*`Action::SetStrokeColor`[ \\t]*\\|[ \\t]*`Action::SetStrokeColour`[ \\t]*\\|[ \\t]*$",
     "(?m)^\\|[ \\t]*`Action::SetFillColor`[ \\t]*\\|[ \\t]*`Action::SetFillColour`[ \\t]*\\|[ \\t]*$",
     "(?m)^`Action::identifier\\(\\)`[ \\t\\r\\n]+intentionally[ \\t\\r\\n]+retains[ \\t\\r\\n]+the[ \\t\\r\\n]+recorded[ \\t\\r\\n]+strings[ \\t\\r\\n]+`SetStrokeColor`[ \\t\\r\\n]+and[ \\t\\r\\n]+`SetFillColor`;[ \\t\\r\\n]+persisted[ \\t\\r\\n]+identifiers[ \\t\\r\\n]+are[ \\t\\r\\n]+unchanged\\.[ \\t]*$",
+]
+
+# The localization documentation quotes foreign-language catalogue values,
+# deliberate counterexamples and one fixed API name inside code spans. Each
+# expression below matches a single exact quoted literal in Markdown, so the
+# same token in English prose is still checked; no pattern exempts a whole
+# document or every code span.
+markdown_only = [
+    # `Catalog` and `Localizer` are API names whose American spelling is
+    # deliberate. Each expression matches only the exact code-span spellings
+    # used in the documentation, so appended text stays visible to the gate.
+    "`Catalog`",
+    "`Catalog::(?:default_en_gb|for_locale|shipped_tags)(?:\\(\\)|\\(&Locale\\))?`",
+    "`Localizer::with_shipped_catalogs\\(\\)`",
+    "`Localizer::with_shipped_catalogs`",
+    "`Minimise`",
+    "`Maximise`",
+    "`\\[MAXIMISED\\]`",
+    "`catalog` \\(only in an American-English catalogue\\)",
+    # German formal address.
+    "formal `Sie`",
+    # The en-US catalogue values quoted by the glossary.
+    "American `Center`",
+    "`Align Center`",
+    # Machine-drafted catalogue values quoted in the locale sections.
+    "`Aligner sur la grille`",
+    "`Rata Tengah Vertikal`",
+    "`Bézier \\(automatico\\)`",
+    "`zonder titel`",
+    "`Erro do shell do aplicativo`",
+    "`Erro do shell do aplicativo: \\{error\\}`",
+    "`Erro da interface da aplicação`",
+    "`Erro da interface da aplicação: \\{error\\}`",
+    "`Contur`",
+    "`Manipulare`",
+    # The shipped-catalogue constructor is an existing API name; the `catalogs`
+    # spelling is American by design and must not be renamed.
+    "`with_shipped_catalogs\\(\\)`",
 ]
 
 [files]

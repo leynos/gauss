@@ -1,4 +1,12 @@
-//! Checks exact UV routes.
+//! Checks the exact UV pytest routes.
+//!
+//! `ci_reachability_make_tools` classifies every tool invocation in the
+//! Makefile and CI workflows. This module recognises the repository-pinned
+//! `uv run ... pytest` routes used by the spelling-exceptions, integration-test
+//! inventory, and release publish-intent targets, and rejects unfamiliar
+//! versions, modules, or script sets as gaps. It is a sibling of the other
+//! `ci_reachability_make_*` readers and shares their `Route` and `exact_words`
+//! helpers.
 
 use super::{Route, exact_words};
 
@@ -94,7 +102,10 @@ fn is_python_test(arguments: &[String]) -> bool {
 /// release publish-intent route earns its place because that resolver gates
 /// the release job's `if:`, so a silent regression there would upload assets.
 const REVIEWED_PYTEST_SCRIPTS: &[&[&str]] = &[
-    &["scripts/tests/test_spelling_exceptions.py"],
+    &[
+        "scripts/tests/test_localization_spelling_exceptions.py",
+        "scripts/tests/test_spelling_exceptions.py",
+    ],
     &[
         "scripts/tests/test_integration_test_inventory.py",
         "scripts/tests/test_integration_test_inventory_cli.py",

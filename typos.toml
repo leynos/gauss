@@ -54,7 +54,6 @@ extend-ignore-re = [
     "\\{COLOR\\}",
     "\\{color\\}",
     "`(?:AXDescription|AXGroup|AXRole|AXLabel)`",
-    "`Catalog(?:::[^`]+)?`",
     "`catalog\\.rs`",
     "`color`",
     "`install-mold`",
@@ -73,6 +72,35 @@ extend-ignore-re = [
     "rust-analyzer",
     "sudo apt-get install mold",
     "switch from mold to lld or ld",
+]
+
+[type.markdown]
+extend-glob = [
+    "*.md",
+]
+extend-ignore-re = [
+    "American `Center`",
+    "`Align Center`",
+    "`Aligner sur la grille`",
+    "`Bézier \\(automatico\\)`",
+    "`Catalog::(?:default_en_gb|for_locale|shipped_tags)(?:\\(\\)|\\(&Locale\\))?`",
+    "`Catalog`",
+    "`Contur`",
+    "`Erro da interface da aplicação: \\{error\\}`",
+    "`Erro da interface da aplicação`",
+    "`Erro do shell do aplicativo: \\{error\\}`",
+    "`Erro do shell do aplicativo`",
+    "`Localizer::with_shipped_catalogs\\(\\)`",
+    "`Localizer::with_shipped_catalogs`",
+    "`Manipulare`",
+    "`Maximise`",
+    "`Minimise`",
+    "`Rata Tengah Vertikal`",
+    "`\\[MAXIMISED\\]`",
+    "`catalog` \\(only in an American-English catalogue\\)",
+    "`with_shipped_catalogs\\(\\)`",
+    "`zonder titel`",
+    "formal `Sie`",
 ]
 
 [default.extend-words]
