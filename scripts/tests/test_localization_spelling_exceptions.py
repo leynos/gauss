@@ -14,6 +14,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from hypothesis import given, strategies as st
 from spelling_exception_support import (
     REPOSITORY_ROOT,
     is_covered,
@@ -43,6 +44,21 @@ LOCALIZATION_LITERALS = (
     "`Contur`",
     "`Manipulare`",
     "`with_shipped_catalogs()`",
+)
+
+#: Exact API code spans that legitimately carry the American `catalog` spelling.
+#: Each name is written without its surrounding backticks.
+API_NAMES = (
+    "Catalog",
+    "Catalog::default_en_gb",
+    "Catalog::default_en_gb()",
+    "Catalog::for_locale",
+    "Catalog::for_locale(&Locale)",
+    "Catalog::shipped_tags",
+    "Catalog::shipped_tags()",
+    "Localizer::with_shipped_catalogs",
+    "Localizer::with_shipped_catalogs()",
+    "with_shipped_catalogs()",
 )
 
 #: The tokens inside those literals, used to prove prose and typo checks stay on.
@@ -80,30 +96,37 @@ def test_each_quoted_localization_literal_is_masked(
     )
 
 
-def _uncovered_literals(patterns: list[re.Pattern[str]], path: Path) -> list[str]:
-    """Return the quoted literals in `path` that no Markdown mask covers."""
+#: Every span the localization masks must cover, labelled by its family.
+MASKED_SPANS = (
+    *((literal, "literal") for literal in LOCALIZATION_LITERALS),
+    *((f"`{name}`", "API") for name in API_NAMES),
+)
+
+
+def _uncovered_spans(
+    patterns: list[re.Pattern[str]], path: Path
+) -> list[tuple[str, str]]:
+    """Return the labelled spans in `path` that no Markdown mask covers."""
     text = path.read_text(encoding="utf-8")
     return [
-        literal
-        for literal in LOCALIZATION_LITERALS
-        for match in re.finditer(re.escape(literal), text)
+        (span, family)
+        for span, family in MASKED_SPANS
+        for match in re.finditer(re.escape(span), text)
         if not is_covered(patterns, text, match.start(), match.end())
     ]
 
 
-def test_every_current_localization_literal_is_masked(
+def test_every_current_masked_span_is_covered(
     markdown_patterns: list[re.Pattern[str]],
 ) -> None:
-    """Each occurrence of a quoted literal in tracked Markdown is masked."""
+    """Each quoted literal and API span in tracked Markdown is masked."""
     uncovered = [
-        f"{path.relative_to(REPOSITORY_ROOT)}: {literal}"
+        f"{path.relative_to(REPOSITORY_ROOT)}: {family} {span}"
         for path in tracked_markdown_files()
-        for literal in _uncovered_literals(markdown_patterns, path)
+        for span, family in _uncovered_spans(markdown_patterns, path)
     ]
 
-    assert not uncovered, "quoted literals outside a Markdown mask:\n" + "\n".join(
-        uncovered
-    )
+    assert not uncovered, "spans outside a Markdown mask:\n" + "\n".join(uncovered)
 
 
 @pytest.mark.parametrize("token", LOCALIZATION_TOKENS)
@@ -182,6 +205,75 @@ def test_the_gate_reports_a_typo_adjacent_to_masked_literals(tmp_path: Path) -> 
         f"{literal} is teh recorded value." for literal in LOCALIZATION_LITERALS
     )
     result = run_gate(tmp_path, prose)
+    output = result.stdout + result.stderr
+
+    assert result.returncode == 2, output
+    assert re.search(r"error: `teh` should be", output), output
+
+
+@pytest.mark.parametrize("name", API_NAMES)
+def test_each_exact_api_code_span_is_masked(
+    markdown_patterns: list[re.Pattern[str]], name: str
+) -> None:
+    """An exact API spelling sits inside a Markdown-only mask."""
+    span = f"`{name}`"
+
+    assert is_covered(markdown_patterns, span, 0, len(span)), (
+        f"no Markdown-only mask covers the API span `{name}`"
+    )
+
+
+@pytest.mark.parametrize("name", API_NAMES)
+def test_text_appended_inside_an_api_code_span_is_not_masked(
+    markdown_patterns: list[re.Pattern[str]], name: str
+) -> None:
+    """Extra text inside the backticks stays visible to the gate."""
+    span = f"`{name} teh`"
+    start = span.index("teh")
+
+    assert not is_covered(markdown_patterns, span, start, start + 3), (
+        f"the mask for `{name}` also hides appended text"
+    )
+
+
+@pytest.mark.parametrize("literal", LOCALIZATION_LITERALS)
+@given(prefix=st.text(max_size=20), suffix=st.text(max_size=20))
+def test_a_mask_covers_only_the_quoted_literal(
+    markdown_patterns: list[re.Pattern[str]],
+    literal: str,
+    prefix: str,
+    suffix: str,
+) -> None:
+    """A mask accepts the literal span and rejects spans that extend beyond it."""
+    line = f"{prefix}{literal}{suffix}"
+    start = len(prefix)
+    end = start + len(literal)
+
+    assert is_covered(markdown_patterns, line, start, end), (
+        f"the mask should cover {literal!r} inside {line!r}"
+    )
+    if prefix:
+        assert not is_covered(markdown_patterns, line, start - 1, end), (
+            f"the mask for {literal!r} should not extend leftwards in {line!r}"
+        )
+    if suffix:
+        assert not is_covered(markdown_patterns, line, start, end + 1), (
+            f"the mask for {literal!r} should not extend rightwards in {line!r}"
+        )
+
+
+def test_the_gate_accepts_every_exact_api_code_span(tmp_path: Path) -> None:
+    """The real gate passes prose made only of the exact API spans."""
+    result = run_gate(tmp_path, "\n\n".join(f"`{name}`" for name in API_NAMES))
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_the_gate_reports_appended_text_inside_an_api_code_span(
+    tmp_path: Path,
+) -> None:
+    """The real gate diagnoses text appended inside an exact API span."""
+    result = run_gate(tmp_path, "`Localizer::with_shipped_catalogs() teh`")
     output = result.stdout + result.stderr
 
     assert result.returncode == 2, output

@@ -17,10 +17,6 @@ accepted = []
 # weakening prose spelling checks. These patterns match only exact code spans.
 ignore = [
     "`(?:AXDescription|AXGroup|AXRole|AXLabel)`",
-    "`Catalog(?:::[^`]+)?`",
-    # `Localizer` API names contain the American `catalogs` spelling; they are
-    # identifiers quoted in code spans, not en-GB prose.
-    "`Localizer(?:::[^`]+)?`",
     "`catalog\\.rs`",
     "`color`",
     "`resize_canvas_not_present_when_maximised`",
@@ -58,6 +54,13 @@ ignore = [
 # same token in English prose is still checked; no pattern exempts a whole
 # document or every code span.
 markdown_only = [
+    # `Catalog` and `Localizer` are API names whose American spelling is
+    # deliberate. Each expression matches only the exact code-span spellings
+    # used in the documentation, so appended text stays visible to the gate.
+    "`Catalog`",
+    "`Catalog::(?:default_en_gb|for_locale|shipped_tags)(?:\\(\\)|\\(&Locale\\))?`",
+    "`Localizer::with_shipped_catalogs\\(\\)`",
+    "`Localizer::with_shipped_catalogs`",
     "`Minimise`",
     "`Maximise`",
     "`\\[MAXIMISED\\]`",

@@ -16,7 +16,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("chrome.file.new", "Создать"),
     ("chrome.file.open", "Открыть"),
     ("chrome.file.save", "Сохранить"),
-    ("chrome.file.export_web", "Экспорт в Интернет"),
+    ("chrome.file.export_web", "Экспорт в Web"),
     ("chrome.titlebar.recent", "Открыть последний проект"),
     ("chrome.settings", "Параметры"),
     ("chrome.edit.undo", "Отменить"),

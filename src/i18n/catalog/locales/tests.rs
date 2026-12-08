@@ -6,6 +6,8 @@
 
 use std::collections::BTreeSet;
 
+use proptest::prelude::*;
+
 use super::SHIPPED;
 use crate::i18n::{Catalog, Locale, Localizer, MessageId};
 
@@ -24,10 +26,35 @@ fn source_catalog() -> Catalog { Catalog::default_en_gb() }
 
 /// Extract the `{placeholder}` names from a message value.
 ///
-/// The catalogue contract treats the braces as literal syntax, so a simple
-/// scan is enough; the values never contain nested or escaped braces.
-fn placeholders(value: &str) -> BTreeSet<&str> {
-    value.split(['{', '}']).skip(1).step_by(2).collect()
+/// The catalogue contract treats the braces as literal syntax, so a value with
+/// an unbalanced brace, an empty name, or a nested placeholder is malformed.
+/// Rejecting those shapes keeps a translation such as `{tool` from passing the
+/// placeholder comparison as if it were `{tool}`.
+fn placeholders(value: &str) -> Result<BTreeSet<&str>, &'static str> {
+    let mut names = BTreeSet::new();
+    let mut remaining = value;
+    while let Some(open) = remaining.find('{') {
+        if remaining[..open].contains('}') {
+            return Err("closing brace without an opening brace");
+        }
+        let after_open = &remaining[open + 1..];
+        let Some(close) = after_open.find('}') else {
+            return Err("placeholder is missing a closing brace");
+        };
+        let name = &after_open[..close];
+        if name.is_empty() {
+            return Err("placeholder name is empty");
+        }
+        if name.contains('{') {
+            return Err("placeholders must not nest");
+        }
+        names.insert(name);
+        remaining = &after_open[close + 1..];
+    }
+    if remaining.contains('}') {
+        return Err("closing brace without an opening brace");
+    }
+    Ok(names)
 }
 
 #[test]
@@ -79,13 +106,45 @@ fn every_shipped_catalogue_preserves_source_placeholders() {
             let Some(source_value) = source.get(&MessageId::from(key)) else {
                 panic!("source catalogue should define `{key}`");
             };
+            let source_placeholders = placeholders(source_value)
+                .expect("source catalogue should use balanced placeholders");
+            let catalogue_placeholders = placeholders(value).unwrap_or_else(|error| {
+                panic!("catalogue `{tag}` has malformed placeholders in `{key}`: {error}")
+            });
             assert_eq!(
-                placeholders(value),
-                placeholders(source_value),
+                catalogue_placeholders, source_placeholders,
                 "catalogue `{tag}` should preserve the placeholders of `{key}`"
             );
         }
     }
+}
+
+#[test]
+fn placeholders_reject_incomplete_brace_syntax() {
+    let reordered =
+        placeholders("{edge} then {tool}").expect("reordered placeholders should be valid");
+    assert_eq!(
+        reordered,
+        BTreeSet::from(["edge", "tool"]),
+        "reordered placeholders should retain their names"
+    );
+
+    assert!(
+        placeholders("{tool").is_err(),
+        "an opening brace without a closing brace should be rejected"
+    );
+    assert!(
+        placeholders("tool}").is_err(),
+        "a closing brace without an opening brace should be rejected"
+    );
+    assert!(
+        placeholders("{}").is_err(),
+        "an empty placeholder name should be rejected"
+    );
+    assert!(
+        placeholders("{tool{edge}}").is_err(),
+        "nested placeholders should be rejected"
+    );
 }
 
 #[test]
@@ -179,4 +238,82 @@ fn shipped_localizer_falls_back_for_a_region_variant() {
         "Draw",
         "fr-CA has no catalogue, so lookup should fall back to en-GB"
     );
+}
+
+#[test]
+fn default_localizer_includes_shipped_catalogues() {
+    let localizer = Localizer::default();
+    let welsh = Locale::from_language_tag("cy");
+    assert_eq!(
+        localizer
+            .lookup(&welsh, &MessageId::tool_mode_draw())
+            .expect("Welsh catalogue should resolve from the default localizer"),
+        "Llunio",
+        "Localizer::default should resolve the shipped Welsh draw label"
+    );
+
+    let canadian_french = Locale::from_language_tag("fr-CA");
+    assert_eq!(
+        localizer
+            .lookup(&canadian_french, &MessageId::tool_mode_draw())
+            .expect("the default localizer should fall back to en-GB"),
+        "Draw",
+        "Localizer::default should fall back for an unshipped region variant"
+    );
+}
+
+/// Build a tag with each ASCII letter's case chosen independently.
+fn case_permuted(tag: &str, uppercase: &[bool]) -> String {
+    tag.chars()
+        .enumerate()
+        .map(|(index, character)| {
+            if uppercase.get(index).copied().unwrap_or(false) {
+                character.to_ascii_uppercase()
+            } else {
+                character.to_ascii_lowercase()
+            }
+        })
+        .collect()
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    #[test]
+    fn catalogue_lookup_ignores_ascii_case(
+        uppercase in proptest::collection::vec(any::<bool>(), 0..=16),
+    ) {
+        for &(tag, _) in SHIPPED {
+            let permuted = case_permuted(tag, &uppercase);
+            let expected = Catalog::for_locale(&Locale::from_language_tag(tag))
+                .expect("every shipped tag should resolve in its display case");
+            prop_assert_eq!(
+                Catalog::for_locale(&Locale::from_language_tag(&permuted)),
+                Some(expected),
+                "tag `{permuted}` should resolve like `{tag}`"
+            );
+        }
+    }
+
+    #[test]
+    fn unshipped_region_and_script_variants_fall_back_to_en_gb(
+        region in "[A-Z]{2}",
+        script_region in "[A-Z]{2}",
+    ) {
+        let localizer = Localizer::with_shipped_catalogs();
+        for tag in [format!("fr-{region}"), format!("zh-Hant-{script_region}")] {
+            let locale = Locale::from_language_tag(&tag);
+            prop_assert!(
+                Catalog::for_locale(&locale).is_none(),
+                "`{tag}` should not have its own catalogue"
+            );
+            prop_assert_eq!(
+                localizer
+                    .lookup(&locale, &MessageId::tool_mode_draw())
+                    .expect("an unshipped tag should fall back to en-GB"),
+                "Draw",
+                "`{tag}` should fall back to en-GB"
+            );
+        }
+    }
 }

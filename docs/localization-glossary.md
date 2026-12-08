@@ -45,24 +45,25 @@ the source records are the table.
 
 ### Product and invariant names
 
-These names are invariant in every locale. They are not translated,
-transliterated, or respelt, although surrounding grammar follows the target
-language.
+These names are invariant in every locale. They are not translated or respelt,
+and they keep their source spelling in Latin-script locales; surrounding
+grammar follows the target language. A non-Latin-script locale may record a
+transliteration in its section, as Arabic does for `Bezier`.
 
 Table 1: Product and invariant names
 
-| title     | preferred   | allowed                                                      | forbidden                        |
-| --------- | ----------- | ------------------------------------------------------------ | -------------------------------- |
-| Gauss     | `Gauss`     | —                                                            | `GAUSS`; `gauss` (in prose)      |
-| Bezier    | `Bezier`    | `Bézier` (where the locale conventionally writes the accent) | `Bezier curve` for the label     |
-| Web       | `Web`       | `web` (in prose)                                             | `Internet` for the export target |
-| BCP 47    | `BCP 47`    | `BCP47`                                                      | `BCP-47`                         |
-| CLDR      | `CLDR`      | `Unicode CLDR`                                               | —                                |
-| SVG       | `SVG`       | —                                                            | `svg` (in prose)                 |
-| AccessKit | `AccessKit` | —                                                            | `Access Kit`                     |
-| GPUI      | `GPUI`      | —                                                            | `gpui` (in prose)                |
-| 1:1       | `1:1`       | —                                                            | `1 : 1`; `1/1`                   |
-| MAX       | `[MAX]`     | —                                                            | `[Max]`; `[MAXIMUM]`             |
+| title     | preferred   | allowed                                                                                                 | forbidden                        |
+| --------- | ----------- | ------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Gauss     | `Gauss`     | —                                                                                                       | `GAUSS`; `gauss` (in prose)      |
+| Bezier    | `Bezier`    | `Bézier` (where the locale conventionally writes the accent); `بيزيه` (recorded Arabic transliteration) | `Bezier curve` for the label     |
+| Web       | `Web`       | `web` (in prose)                                                                                        | `Internet` for the export target |
+| BCP 47    | `BCP 47`    | `BCP47`                                                                                                 | `BCP-47`                         |
+| CLDR      | `CLDR`      | `Unicode CLDR`                                                                                          | —                                |
+| SVG       | `SVG`       | —                                                                                                       | `svg` (in prose)                 |
+| AccessKit | `AccessKit` | —                                                                                                       | `Access Kit`                     |
+| GPUI      | `GPUI`      | —                                                                                                       | `gpui` (in prose)                |
+| 1:1       | `1:1`       | —                                                                                                       | `1 : 1`; `1/1`                   |
+| MAX       | `[MAX]`     | —                                                                                                       | `[Max]`; `[MAXIMUM]`             |
 
 ### Editor and document concepts
 
@@ -254,7 +255,8 @@ can compare the two without opening the code.
 Modern Standard Arabic is the register; there is no T–V distinction. Short
 labels omit the copula, so a literal English sentence shape is unnecessary. The
 catalogue is written in logical order for a right-to-left layout. Latin product
-names keep their script.
+names keep their script. `Bezier` is the recorded exception: the catalogue
+transliterates it as `بيزيه`, and Table 1 lists that form.
 
 `حد` is the ordinary word for a border or limit and is the draft term for the
 stroke paint; `خط` is reserved for the line edge mode, so the two must not be

@@ -543,7 +543,9 @@ ______________________________________________________________________
 - [ ] 2.5.2. Verify Unicode input.
   - [ ] Test accented characters, non-Latin scripts.
 - [ ] 2.5.3. Provide one test locale.
-  - [ ] Translate UI to Spanish or another language for validation.
+  - [ ] Translate UI to Spanish or another language for validation. Draft
+    `es-ES` and `es-419` catalogues ship, but they are machine-drafted and
+    pending native-speaker review.
 
 ### 2.6. Scripting for text
 
@@ -904,7 +906,8 @@ format strategy.
   - [ ] All strings externalized.
   - [ ] Plural and gender support where needed.
 - [ ] 6.4.2. Provide initial translations.
-  - [ ] At least one non-English locale.
+  - [ ] At least one non-English locale. Draft catalogues for 34 locales ship,
+    but they are machine-drafted and pending native-speaker review.
 - [ ] 6.4.3. Test RTL layout.
   - [ ] Arabic or Hebrew UI.
   - [ ] Verify panel and text layout.

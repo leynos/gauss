@@ -300,3 +300,17 @@ probe, the `cargo test` fallback or doctests.
 Rust library consumers should follow the
 [Colour API migration guidance](developers-guide.md#colour-api-migration) when
 updating source references. Recorded action identifiers remain unchanged.
+
+### Localization
+
+`Localizer::new()` loads only the `en-GB` source catalogue.
+`Localizer::with_shipped_catalogs()` loads `en-GB` and every catalogue in the
+shipped registry, and `Localizer::default()` is now equivalent to it. Call
+`Localizer::new()` explicitly when source-only lookup is required.
+
+Locale matching is exact after lowercasing: `fr-CA` has no catalogue of its own
+and falls back to `en-GB` rather than borrowing `fr`. Use
+`Catalog::shipped_tags()` to list the translated tags, and
+`Catalog::for_locale()` to fetch a catalogue directly. The shipped tags and
+their terminology are documented in the
+[translator guide](translators-guide.md).

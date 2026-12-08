@@ -222,21 +222,25 @@ messages are count-free; `1:1` in `status.zoom_ratio_1_1` is a fixed ratio, not
 a formatted number. Inserting Fluent-style select syntax into a value would
 render it literally.
 
-Table 5 records the CLDR plural categories for the shipped languages as
-reference material for a future engine. It is not a claim that Gauss selects
-these categories today.
+Table 5 records the cardinal plural categories from CLDR 38 as reference
+material for a future engine. It is not a claim that Gauss selects these
+categories today. CLDR 38 is the release that added the `many` category to
+French; later releases add `many` to further locales, including Spanish,
+Italian, and Portuguese, so refresh the table when a plural engine pins a newer
+release.
 
-Table 5: Reference CLDR plural categories by shipped locale
+Table 5: Reference CLDR 38 cardinal plural categories by shipped locale
 
-| Categories                                   | Locales                                                                                                                             |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `other`                                      | `id`, `ja`, `ko`, `th`, `vi`, `zh-Hans`, `zh-Hant`                                                                                  |
-| `one`, `other`                               | `da`, `de`, `el`, `en-GB`, `en-US`, `es-419`, `es-ES`, `fa`, `fi`, `fr`, `hi`, `hu`, `it`, `nb`, `nl`, `pt-BR`, `pt-PT`, `sv`, `tr` |
-| `one`, `few`, `other`                        | `ro`                                                                                                                                |
-| `one`, `few`, `many`, `other`                | `cs`, `pl`, `ru`, `uk`                                                                                                              |
-| `one`, `two`, `few`, `other`                 | `gd`                                                                                                                                |
-| `one`, `two`, `many`, `other`                | `he`                                                                                                                                |
-| `zero`, `one`, `two`, `few`, `many`, `other` | `ar`, `cy`                                                                                                                          |
+| Categories                                   | Locales                                                                                                                       |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `other`                                      | `id`, `ja`, `ko`, `th`, `vi`, `zh-Hans`, `zh-Hant`                                                                            |
+| `one`, `other`                               | `da`, `de`, `el`, `en-GB`, `en-US`, `es-419`, `es-ES`, `fa`, `fi`, `hi`, `hu`, `it`, `nb`, `nl`, `pt-BR`, `pt-PT`, `sv`, `tr` |
+| `one`, `many`, `other`                       | `fr`                                                                                                                          |
+| `one`, `few`, `other`                        | `ro`                                                                                                                          |
+| `one`, `few`, `many`, `other`                | `cs`, `pl`, `ru`, `uk`                                                                                                        |
+| `one`, `two`, `few`, `other`                 | `gd`                                                                                                                          |
+| `one`, `two`, `many`, `other`                | `he`                                                                                                                          |
+| `zero`, `one`, `two`, `few`, `many`, `other` | `ar`, `cy`                                                                                                                    |
 
 A count-bearing message requires an API change first: a typed argument, a
 selector implementation, and rendering tests for reachable values. Do not add
