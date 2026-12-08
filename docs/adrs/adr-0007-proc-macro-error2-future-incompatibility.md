@@ -350,9 +350,11 @@ diagnostic expectations be re-validated: leaving it on `^0.1.4` would pull the
   met. The ExecPlan's `V6` applies the same criterion.
 - **2026-12-08:** Re-checked the upstream state.
   [`fast/stacksafe#18`][stacksafe-issue] is still open with no comments and no
-  change since it was filed on 18 November 2026. crates.io still publishes no
-  0.1.5: the 0.1 line ends at `stacksafe` and `stacksafe-macro` 0.1.4
-  (26 June 2025), and the newest releases remain 1.0.3 (27 July 2026).
+  edits since it was filed on 18 November 2026, and it is the repository's only
+  open issue. The repository has not been pushed since 22 August 2026,
+  publishes only a `main` branch, and has no 0.1.5 tag. crates.io still
+  publishes no 0.1.5: the 0.1 line ends at `stacksafe` and `stacksafe-macro`
+  0.1.4 (26 June 2025), and the newest releases remain 1.0.3 (27 July 2026).
   `gpui 0.2.2` still requires `stacksafe ^0.1`, and `gpui-component 0.13.0`
   (7 December 2026) still depends on `gpui-base` and `gpui-pre` rather than
   `gpui`. Neither removal route has opened, so Option A and the GPUI route to
