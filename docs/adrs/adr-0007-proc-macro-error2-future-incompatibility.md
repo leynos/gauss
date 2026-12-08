@@ -346,8 +346,10 @@ diagnostic expectations be re-validated: leaving it on `^0.1.4` would pull the
 - **2026-11-18:** Amended the lint technical requirement while the record is
   still Proposed. It required `make lint` to pass, which no state of this
   repository can satisfy yet, so the requirement now reads as "no finding
-  beyond the seven recorded baseline findings" and states that it is not yet
-  met. The ExecPlan's `V6` applies the same criterion.
+  beyond the seven recorded baseline findings". The baseline workspace does not
+  meet that clause and cannot until the findings are cleared by a separate
+  change; a candidate meets it by adding no findings. The ExecPlan's `V6`
+  applies the same criterion.
 - **2026-12-08:** Re-checked the upstream state.
   [`fast/stacksafe#18`][stacksafe-issue] is still open with no comments and no
   edits since it was filed on 18 November 2026, and it is the repository's only
