@@ -228,8 +228,9 @@ as an alias for another, and do not fill a variant by copying its sibling
 without review.
 
 Locales written in the Latin script keep `Gauss`, `Bezier`, message keys, and
-placeholders in their source spelling; no transliteration applies. Locale
-sections for other scripts record their script-specific handling.
+placeholders in their source spelling, except for the recorded accent that
+Table 1 allows; no other transliteration applies. Locale sections for other
+scripts record their script-specific handling.
 
 ### Right-to-left and CJK mechanics
 
