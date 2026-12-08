@@ -24,6 +24,24 @@ const EXPECTED_SHIPPED_TAGS: &[&str] = &[
 /// Return the en-GB source catalogue under test.
 fn source_catalog() -> Catalog { Catalog::default_en_gb() }
 
+/// Check that every brace in `value` belongs to one balanced, non-nested pair.
+fn validate_braces(value: &str) -> Result<(), &'static str> {
+    let mut is_open = false;
+    for character in value.chars() {
+        match character {
+            '{' if is_open => return Err("placeholders must not nest"),
+            '{' => is_open = true,
+            '}' if is_open => is_open = false,
+            '}' => return Err("closing brace without an opening brace"),
+            _ => {}
+        }
+    }
+    if is_open {
+        return Err("placeholder is missing a closing brace");
+    }
+    Ok(())
+}
+
 /// Extract the `{placeholder}` names from a message value.
 ///
 /// The catalogue contract treats the braces as literal syntax, so a value with
@@ -31,28 +49,10 @@ fn source_catalog() -> Catalog { Catalog::default_en_gb() }
 /// Rejecting those shapes keeps a translation such as `{tool` from passing the
 /// placeholder comparison as if it were `{tool}`.
 fn placeholders(value: &str) -> Result<BTreeSet<&str>, &'static str> {
-    let mut names = BTreeSet::new();
-    let mut remaining = value;
-    while let Some(open) = remaining.find('{') {
-        if remaining[..open].contains('}') {
-            return Err("closing brace without an opening brace");
-        }
-        let after_open = &remaining[open + 1..];
-        let Some(close) = after_open.find('}') else {
-            return Err("placeholder is missing a closing brace");
-        };
-        let name = &after_open[..close];
-        if name.is_empty() {
-            return Err("placeholder name is empty");
-        }
-        if name.contains('{') {
-            return Err("placeholders must not nest");
-        }
-        names.insert(name);
-        remaining = &after_open[close + 1..];
-    }
-    if remaining.contains('}') {
-        return Err("closing brace without an opening brace");
+    validate_braces(value)?;
+    let names: BTreeSet<&str> = value.split(['{', '}']).skip(1).step_by(2).collect();
+    if names.iter().any(|name| name.is_empty()) {
+        return Err("placeholder name is empty");
     }
     Ok(names)
 }
