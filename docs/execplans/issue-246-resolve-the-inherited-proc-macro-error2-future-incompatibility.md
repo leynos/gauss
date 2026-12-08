@@ -83,10 +83,10 @@ Counts are net lines (additions minus deletions) unless stated otherwise.
 - Configuration: more than 30 net lines across `Cargo.toml`,
   `Cargo.lock`, and any workspace-exclusion entry.
 - Documentation: more than 350 net lines excluding ExecPlan files. This budget
-  is currently exceeded: at revision `cda0d05` the branch adds 349 lines to ADR
-  007 and 8 to `docs/contents.md`, 357 in total, seven over the threshold. The
-  breach is recorded in `D11` and awaits the owner's disposition; the budget
-  has not been revised unilaterally.
+  is currently exceeded. It was 357 at revision `cda0d05` (349 lines to ADR 007
+  and 8 to `docs/contents.md`), and the 8 December upstream re-check raises it
+  to 367, seventeen over the threshold. The breach is recorded in `D11` and
+  awaits the owner's disposition; the budget has not been revised unilaterally.
 - Dependencies: any dependency change beyond `stacksafe-macro 0.1.4`, a
   published `stacksafe`/`stacksafe-macro` 0.1.5, or the `stacksafe` fixture
   dev-dependency in `crates/test_support` requires escalation.
@@ -196,6 +196,14 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
   Verifying the `-E` filter with `cargo nextest list` was attempted and stopped
   at its background budget under a saturated compile queue without producing
   output, so that check is recorded as unverified rather than passed.
+- [x] (2026-12-08) Upstream re-checked.
+  [`fast/stacksafe#18`](https://github.com/fast/stacksafe/issues/18) is still
+  open with no comments and no edits since 18 November 2026. crates.io still
+  publishes no 0.1.5, `gpui` is still 0.2.2 with `stacksafe ^0.1`, and
+  `gpui-component 0.13.0` (7 December 2026) still uses `gpui-base` and
+  `gpui-pre` instead of `gpui`. ADR 007 records the re-check in its addenda.
+  The disposition is unchanged: Option A is still unavailable and Option B
+  still awaits approval.
 - [ ] Documentation budget escalation: 357 net documentation lines against a
   350-line tolerance. Recorded in `D11` with a recommendation to revise the
   budget to 400; awaits the owner's acceptance.
@@ -331,7 +339,9 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
   estimate with no historical comparison. Impact: none on code, manifests or
   the dependency disposition. This is a deviation from the approved tolerance,
   so the plan stays `BLOCKED` until the owner accepts it; the budget is not
-  changed here. Date/Author: 2026-11-18, implementation agent.
+  changed here. The 8 December upstream re-check adds ten more documentation
+  lines, taking the total to 367 and the excess to seventeen; the 400-line
+  recommendation still covers it. Date/Author: 2026-11-18, implementation agent.
 
 ## Outcomes & retrospective
 
