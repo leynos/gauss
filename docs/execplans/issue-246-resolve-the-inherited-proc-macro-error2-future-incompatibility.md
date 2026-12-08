@@ -6,7 +6,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: BLOCKED — two owner dispositions are outstanding. The dependency change
-awaits explicit approval, and the documentation budget is exceeded by seven
+awaits explicit approval, and the documentation budget is exceeded by nineteen
 lines, which `D11` records and recommends raising to 400. The documentation
 change itself is complete and delivered as draft pull request
 [#317](https://github.com/leynos/gauss/pull/317).
@@ -205,9 +205,9 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
   `gpui-pre` instead of `gpui`. ADR 007 records the re-check in its addenda.
   The disposition is unchanged: Option A is still unavailable and Option B
   still awaits approval.
-- [ ] Documentation budget escalation: 357 net documentation lines against a
-  350-line tolerance. Recorded in `D11` with a recommendation to revise the
-  budget to 400; awaits the owner's acceptance.
+- [ ] Documentation budget escalation: 369 net documentation lines against a
+  350-line tolerance, nineteen over. Recorded in `D11` with a recommendation to
+  revise the budget to 400; awaits the owner's acceptance.
 - [ ] `EP-M4` Candidate validated with fresh report and gates; documentation
   and changelog updated; draft pull request opened.
 
@@ -328,21 +328,21 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
   that the `stacksafe` and `stacksafe-macro` entries move to 0.1.5, so no
   further edit was needed. Date/Author: 2026-11-18, implementation agent.
 - D11. Decision: escalate the documentation budget breach rather than amend the
-  budget. Measured at revision `cda0d05`, the branch adds 349 net lines to ADR
+  budget. Measured at revision `cda0d05`, the branch added 349 net lines to ADR
   007 and 8 to `docs/contents.md`: 357 lines excluding the ExecPlan, seven over
-  the 350-line tolerance. The ADR grew because review asked for the baseline
-  evidence, the five dispositions, per-option lockfile consequences, the
-  removal-verification conditions and the amendment record, and each of those
-  is required content rather than padding. Options: trim seven lines of
-  required content, which would remove either evidence or a stated condition;
-  or revise the documentation budget to 400 lines. Recommendation: revise the
-  budget, because the excess is 2% of a value that was itself an initial
-  estimate with no historical comparison. Impact: none on code, manifests or
-  the dependency disposition. This is a deviation from the approved tolerance,
-  so the plan stays `BLOCKED` until the owner accepts it; the budget is not
-  changed here. The 8 December upstream re-check adds ten more documentation
-  lines, taking the total to 369 and the excess to nineteen; the 400-line
-  recommendation still covers it. Date/Author: 2026-11-18, implementation agent.
+  the 350-line tolerance. The 8 December upstream re-check added twelve more,
+  taking the total to 369 and the excess to nineteen. The ADR grew because
+  review asked for the baseline evidence, the five dispositions, per-option
+  lockfile consequences, the removal-verification conditions, the re-check
+  record and the amendment record, and each of those is required content rather
+  than padding. Options: trim nineteen lines of required content, which would
+  remove evidence or a stated condition; or revise the documentation budget to
+  400 lines. Recommendation: revise the budget, because the excess is about 5%
+  of a value that was itself an initial estimate with no historical comparison.
+  Impact: none on code, manifests or the dependency disposition. This is a
+  deviation from the approved tolerance, so the plan stays `BLOCKED` until the
+  owner accepts it; the budget is not changed here. Date/Author: 2026-11-18,
+  implementation agent.
 
 ## Outcomes & retrospective
 
