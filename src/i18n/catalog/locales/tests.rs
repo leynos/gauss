@@ -290,7 +290,9 @@ proptest! {
             prop_assert_eq!(
                 Catalog::for_locale(&Locale::from_language_tag(&permuted)),
                 Some(expected),
-                "tag `{permuted}` should resolve like `{tag}`"
+                "tag `{}` should resolve like `{}`",
+                permuted,
+                tag
             );
         }
     }
@@ -305,14 +307,16 @@ proptest! {
             let locale = Locale::from_language_tag(&tag);
             prop_assert!(
                 Catalog::for_locale(&locale).is_none(),
-                "`{tag}` should not have its own catalogue"
+                "`{}` should not have its own catalogue",
+                tag
             );
             prop_assert_eq!(
                 localizer
                     .lookup(&locale, &MessageId::tool_mode_draw())
                     .expect("an unshipped tag should fall back to en-GB"),
                 "Draw",
-                "`{tag}` should fall back to en-GB"
+                "`{}` should fall back to en-GB",
+                tag
             );
         }
     }
