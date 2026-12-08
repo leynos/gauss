@@ -45,10 +45,17 @@ the source records are the table.
 
 ### Product and invariant names
 
-These names are invariant in every locale. They are not translated or respelt,
-and they keep their source spelling in Latin-script locales; surrounding
-grammar follows the target language. A non-Latin-script locale may record a
-transliteration in its section, as Arabic does for `Bezier`.
+The product names in this table are invariant in every locale. They are not
+translated or respelt, and they keep their source spelling in Latin-script
+locales; surrounding grammar follows the target language. Two recorded kinds of
+exception qualify that rule: a Latin-script locale may use the accented
+`Bézier` where Table 1 allows it, and a non-Latin-script locale may record a
+transliteration for a name whose Table 1 row allows one, as Arabic does for
+`Bezier`. `Gauss` has no alternative in any script.
+
+`Web` is the English source term for the export target rather than a product
+name: a locale may use its established equivalent, such as Welsh `we` or Finnish
+`verkko`, but must not substitute a generic term for the Internet.
 
 Table 1: Product and invariant names
 
@@ -56,7 +63,7 @@ Table 1: Product and invariant names
 | --------- | ----------- | ------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | Gauss     | `Gauss`     | —                                                                                                       | `GAUSS`; `gauss` (in prose)      |
 | Bezier    | `Bezier`    | `Bézier` (where the locale conventionally writes the accent); `بيزيه` (recorded Arabic transliteration) | `Bezier curve` for the label     |
-| Web       | `Web`       | `web` (in prose)                                                                                        | `Internet` for the export target |
+| Web       | `Web`       | `web` (in prose); the locale's established equivalent (Welsh `we`, Finnish `verkko`)                    | `Internet` for the export target |
 | BCP 47    | `BCP 47`    | `BCP47`                                                                                                 | `BCP-47`                         |
 | CLDR      | `CLDR`      | `Unicode CLDR`                                                                                          | —                                |
 | SVG       | `SVG`       | —                                                                                                       | `svg` (in prose)                 |

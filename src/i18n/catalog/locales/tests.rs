@@ -108,9 +108,12 @@ fn every_shipped_catalogue_preserves_source_placeholders() {
             };
             let source_placeholders = placeholders(source_value)
                 .expect("source catalogue should use balanced placeholders");
-            let catalogue_placeholders = placeholders(value).unwrap_or_else(|error| {
-                panic!("catalogue `{tag}` has malformed placeholders in `{key}`: {error}")
-            });
+            let catalogue_placeholders = match placeholders(value) {
+                Ok(names) => names,
+                Err(error) => {
+                    panic!("catalogue `{tag}` has malformed placeholders in `{key}`: {error}")
+                }
+            };
             assert_eq!(
                 catalogue_placeholders, source_placeholders,
                 "catalogue `{tag}` should preserve the placeholders of `{key}`"

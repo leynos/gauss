@@ -23,6 +23,12 @@ from spelling_exception_support import (
     tracked_markdown_files,
 )
 
+#: Surrounding prose for the mask-boundary test. Backticks are excluded so a
+#: generated delimiter cannot merge with the literal's own delimiters.
+SURROUNDING_TEXT = st.text(
+    alphabet=st.characters(blacklist_characters="`"), max_size=20
+)
+
 #: Exact quoted literals the localization documentation legitimately contains.
 #: Each entry is the complete masked span, not a bare word or all code spans.
 LOCALIZATION_LITERALS = (
@@ -237,7 +243,7 @@ def test_text_appended_inside_an_api_code_span_is_not_masked(
 
 
 @pytest.mark.parametrize("literal", LOCALIZATION_LITERALS)
-@given(prefix=st.text(max_size=20), suffix=st.text(max_size=20))
+@given(prefix=SURROUNDING_TEXT, suffix=SURROUNDING_TEXT)
 def test_a_mask_covers_only_the_quoted_literal(
     markdown_patterns: list[re.Pattern[str]],
     literal: str,
