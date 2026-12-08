@@ -1,4 +1,12 @@
-//! Checks exact UV routes.
+//! Checks the exact UV pytest routes.
+//!
+//! `ci_reachability_make_tools` classifies every tool invocation in the
+//! Makefile and CI workflows. This module recognises the repository-pinned
+//! `uv run ... pytest` routes used by the spelling-exceptions, integration-test
+//! inventory, and release publish-intent targets, and rejects unfamiliar
+//! versions, modules, or script sets as gaps. It is a sibling of the other
+//! `ci_reachability_make_*` readers and shares their `Route` and `exact_words`
+//! helpers.
 
 use super::{Route, exact_words};
 

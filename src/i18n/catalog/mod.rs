@@ -1,4 +1,10 @@
-//! Message catalog storage and lookup.
+//! Message catalogue storage and locale lookup.
+//!
+//! `Catalog` stores one locale's message table and offers keyed lookup. The
+//! shipped per-locale tables live in the `locales` submodule and register
+//! through `locales::SHIPPED`; [`Catalog::shipped_tags`] lists those tags and
+//! [`Catalog::for_locale`] builds a catalogue from the matching table. The
+//! `localizer` submodule composes catalogues for locale-aware lookup.
 
 use std::collections::HashMap;
 

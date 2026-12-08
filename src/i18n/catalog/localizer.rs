@@ -1,4 +1,10 @@
-//! Locale-aware message lookup with fallback to the default locale.
+//! Locale-aware message lookup with fallback to the en-GB source locale.
+//!
+//! `Localizer` composes catalogues for keyed lookup. [`Localizer::new`] loads
+//! only the source en-GB catalogue, while
+//! [`Localizer::with_shipped_catalogs`] and `Localizer::default()` load every
+//! catalogue in `locales::SHIPPED`. A requested locale without its own
+//! catalogue falls back to en-GB.
 
 use std::collections::HashMap;
 
