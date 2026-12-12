@@ -111,7 +111,7 @@ jobs:
 
       - name: Build release binary
         uses: >-
-          leynos/shared-actions/.github/actions/rust-build-release@81374b6f183e59f0570ad36217ded90d3240fda6
+          leynos/shared-actions/.github/actions/rust-build-release@a84a9e93fef3e4698bc736833c0900e52a9fc3a1
         with:
           target: ${{ inputs.target }}
           bin-name: ${{ inputs['bin-name'] }}
@@ -185,7 +185,7 @@ jobs:
 
       - name: Build release binary
         uses: >-
-          leynos/shared-actions/.github/actions/rust-build-release@81374b6f183e59f0570ad36217ded90d3240fda6
+          leynos/shared-actions/.github/actions/rust-build-release@a84a9e93fef3e4698bc736833c0900e52a9fc3a1
         with:
           target: ${{ inputs.target }}
           bin-name: ${{ inputs['bin-name'] }}
@@ -277,7 +277,7 @@ jobs:
       - name: Build release binary
         if: inputs.target == matrix.target
         uses: >-
-          leynos/shared-actions/.github/actions/rust-build-release@81374b6f183e59f0570ad36217ded90d3240fda6
+          leynos/shared-actions/.github/actions/rust-build-release@a84a9e93fef3e4698bc736833c0900e52a9fc3a1
         with:
           target: ${{ inputs.target }}
           bin-name: ${{ inputs['bin-name'] }}
