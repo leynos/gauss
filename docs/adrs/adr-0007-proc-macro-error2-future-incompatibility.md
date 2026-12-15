@@ -212,10 +212,13 @@ Two further constraints block every sub-option today:
   removed without rewriting that test surface.
 
 Option C in its C1/C2 forms therefore becomes available only once a
-`rstest-bdd-harness-gpui` release admits `gpui 0.3.0`. None is published, and
-nothing tracks the request. A Git dependency on Zed, or on the harness's
-repository, would be a large, unreviewed source change outside this issue's
-authority.
+`rstest-bdd-harness-gpui` release admits `gpui 0.3.0`. None is published. The
+request is tracked as
+[`leynos/rstest-bdd#1094`](https://github.com/leynos/rstest-bdd/issues/1094),
+milestoned `v0.7.0`, which records the API comparison showing that every item
+the harness uses survives the bump. A Git dependency on Zed, or on the
+harness's repository, would be a large, unreviewed source change outside this
+issue's authority.
 
 ### Option D: patch `proc-macro-error2` itself
 
@@ -334,6 +337,8 @@ diagnostic expectations be re-validated: leaving it on `^0.1.4` would pull the
 
 - Issue: [`leynos/gauss#246`](https://github.com/leynos/gauss/issues/246).
 - Backport request: [`fast/stacksafe#18`][stacksafe-issue].
+- Harness request:
+  [`leynos/rstest-bdd#1094`](https://github.com/leynos/rstest-bdd/issues/1094).
 - Upstream report: [`GnomedDev/proc-macro-error-2#13`][upstream-issue].
 - Proposed upstream fix: [`GnomedDev/proc-macro-error-2#14`][upstream-pr].
 - Advisory:
@@ -435,3 +440,16 @@ diagnostic expectations be re-validated: leaving it on `^0.1.4` would pull the
   (move to `gpui 0.3.0` and drop `gpui-component`), both blocked on an
   unpublished `rstest-bdd-harness-gpui` release. Option A and Option B are
   unchanged, and the disposition remains blocked on the owner's approval.
+- **2026-12-15:** Opened
+  [`leynos/rstest-bdd#1094`](https://github.com/leynos/rstest-bdd/issues/1094),
+  milestoned `v0.7.0`, asking the harness to adopt `gpui` 0.3.x. The issue
+  records the API comparison against the `gpui 0.3.0` source: `run_test`,
+  `TestDispatcher`, `TestAppContext`, the `gpui::test` macro and
+  `VisualTestContext` all survive with the same names and the same
+  `test-support` gating, so the bump is a version change rather than a
+  redesign. It also records two items that need decisions rather than a bump:
+  `vendor/gpui` and `vendor/gpui-macros` are handwritten shims that implement
+  only the test surface, and would have to move to 0.3.0 or be retired in
+  favour of upstream, which itself ships that surface; and `gpui 0.3.0`
+  declares no `rust-version`, so the effect on the 1.88 workspace MSRV needs
+  measuring. This is the recorded follow-up trigger for revisiting Option C1.

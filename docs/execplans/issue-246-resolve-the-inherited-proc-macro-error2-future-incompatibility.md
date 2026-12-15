@@ -6,9 +6,9 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: BLOCKED — two owner dispositions are outstanding. The dependency change
-awaits explicit approval, and the documentation budget is exceeded by
-ninety-five lines, which `D11` records and recommends raising to 500. The
-documentation change itself is complete and delivered as draft pull request
+awaits explicit approval, and the documentation budget is exceeded by one
+hundred and thirteen lines, which `D11` records and recommends raising to 500.
+The documentation change itself is complete and delivered as draft pull request
 [#317](https://github.com/leynos/gauss/pull/317).
 
 Branch:
@@ -85,9 +85,10 @@ Counts are net lines (additions minus deletions) unless stated otherwise.
 - Documentation: more than 350 net lines excluding ExecPlan files. This budget
   is currently exceeded. It was 357 at revision `cda0d05` (349 lines to ADR 007
   and 8 to `docs/contents.md`); later amendments, the two upstream re-checks
-  and the Option C restatement raise it to 445, ninety-five over the threshold,
-  measured from merge base `740f414`. The breach is recorded in `D11` and
-  awaits the owner's disposition; the budget has not been revised unilaterally.
+  and the Option C restatement raise it to 463, one hundred and thirteen over
+  the threshold, measured from merge base `740f414`. The breach is recorded in
+  `D11` and awaits the owner's disposition; the budget has not been revised
+  unilaterally.
 - Dependencies: any dependency change beyond `stacksafe-macro 0.1.4`, a
   published `stacksafe`/`stacksafe-macro` 0.1.5, or the `stacksafe` fixture
   dev-dependency in `crates/test_support` requires escalation.
@@ -220,10 +221,12 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
   contains no `stacksafe` or `proc-macro-error2` node; adding
   `rstest-bdd-harness-gpui 0.6.0` reinstates `gpui 0.2.2` and with it the 0.1
   macro chain. Option C is restated as C1 and C2, both blocked on an
-  unpublished harness release. See `D12`.
-- [ ] Documentation budget escalation: 445 net documentation lines against a
-  350-line tolerance, ninety-five over. Recorded in `D11` with a recommendation
-  to revise the budget to 500; awaits the owner's acceptance.
+  unpublished harness release. Follow-up:
+  [`leynos/rstest-bdd#1094`](https://github.com/leynos/rstest-bdd/issues/1094)
+  requests `gpui` 0.3.x for the harness's `v0.7.0`. See `D12`.
+- [ ] Documentation budget escalation: 463 net documentation lines against a
+  350-line tolerance, one hundred and thirteen over. Recorded in `D11` with a
+  recommendation to revise the budget to 500; awaits the owner's acceptance.
 - [ ] `EP-M4` Candidate validated with fresh report and gates; documentation
   and changelog updated; draft pull request opened.
 
@@ -238,7 +241,10 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
   `stacksafe`, `stacksafe-macro` and `proc-macro-error2` all present, two
   `gpui` nodes). Impact: Option C splits into C1 and C2, both large migrations
   and both blocked on a harness release that does not exist. The interim
-  disposition is unaffected.
+  disposition is unaffected. Follow-up:
+  [`leynos/rstest-bdd#1094`](https://github.com/leynos/rstest-bdd/issues/1094)
+  was opened on 15 December 2026 and milestoned `v0.7.0` to request the harness
+  bump.
 - Observation: `origin/main` advanced from the baseline `740f414` to `d41a1fa`
   (pull request #338, localization catalogues 6.4.2), and this branch is
   fifteen commits behind it while carrying twenty-four of its own. Evidence:
@@ -369,19 +375,20 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
   budget. Measured at revision `cda0d05`, the branch added 349 net lines to ADR
   007 and 8 to `docs/contents.md`: 357 lines excluding the ExecPlan, seven over
   the 350-line tolerance. Later amendments, the two upstream re-checks and the
-  Option C restatement added eighty-eight more, taking the total to 445 and the
-  excess to ninety-five. The ADR grew because review asked for the baseline
-  evidence, the dispositions, per-option lockfile consequences, the
-  removal-verification conditions, the re-check records and the amendment
-  record, and each of those is required content rather than padding. Options:
-  trim ninety-five lines of required content, which would remove evidence or a
-  stated condition; or revise the documentation budget to 500 lines.
-  Recommendation: revise the budget, because the excess is 25% of a value that
-  was itself an initial estimate with no historical comparison, and because a
-  living decision record accrues amendments by design. Impact: none on code,
-  manifests or the dependency disposition. This is a deviation from the
-  approved tolerance, so the plan stays `BLOCKED` until the owner accepts it;
-  the budget is not changed here. Date/Author: 2026-11-18, implementation agent.
+  Option C restatement and the harness request added one hundred and six more,
+  taking the total to 463 and the excess to one hundred and thirteen. The ADR
+  grew because review asked for the baseline evidence, the dispositions,
+  per-option lockfile consequences, the removal-verification conditions, the
+  re-check records and the amendment record, and each of those is required
+  content rather than padding. Options: trim one hundred and thirteen lines of
+  required content, which would remove evidence or a stated condition; or
+  revise the documentation budget to 500 lines. Recommendation: revise the
+  budget, because the excess is 25% of a value that was itself an initial
+  estimate with no historical comparison, and because a living decision record
+  accrues amendments by design. Impact: none on code, manifests or the
+  dependency disposition. This is a deviation from the approved tolerance, so
+  the plan stays `BLOCKED` until the owner accepts it; the budget is not
+  changed here. Date/Author: 2026-11-18, implementation agent.
 - D12. Decision: keep Option B as the interim disposition and restate Option C
   as C1 and C2 rather than adopting either now. Rationale: `gpui 0.3.0` and
   `gpui-component 1.0.0` would remove `proc-macro-error2` outright, which is
@@ -396,6 +403,18 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
   comparison table, decision outcome, known risks and footnote now distinguish
   the strategic route from the interim one. Date/Author: 2026-12-15,
   implementation agent.
+- D13. Decision: raise the harness request as
+  [`leynos/rstest-bdd#1094`](https://github.com/leynos/rstest-bdd/issues/1094)
+  rather than leave the dependency in place and re-check periodically.
+  Rationale: the constraint moved from `gpui` to `rstest-bdd-harness-gpui`,
+  which this repository does not control, so the only durable fix is a harness
+  release. The issue was written after comparing the `gpui 0.3.0` source with
+  0.2.2, so it states which APIs survive and which need a decision — the
+  vendored shims and the undeclared MSRV — instead of asking for a version bump
+  in the abstract. It is milestoned `v0.7.0` because that milestone is open in
+  the upstream repository. Impact: the ADR's Option C paragraph, addenda and
+  references now name the tracking issue, and Option C1 has a recorded trigger.
+  Date/Author: 2026-12-15, implementation agent.
 
 ## Outcomes & retrospective
 
