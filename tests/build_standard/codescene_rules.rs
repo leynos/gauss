@@ -7,7 +7,7 @@
 //! directives, so widening it needs an explicit source change rather than a
 //! quiet edit to the rule file.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use camino::Utf8Path;
 use cap_std::{ambient_authority, fs_utf8::Dir};
@@ -210,32 +210,42 @@ fn rule_sets_are_exact_documented_and_authorized() -> Result<(), String> {
     Ok(())
 }
 
-/// The decision record's text, as the guard reads it.
+/// ADR 0007's module dispositions, parsed once from its Table 1.
 ///
-/// Pairing the text with the path a message names keeps the disposition and
-/// directive guards taking one argument, so neither reads as a data clump of
-/// loosely related strings.
+/// The table is the record, so a caller that wants to know how a module was
+/// disposed reads this map rather than re-scanning prose. Parsing eagerly is
+/// also what makes the table itself checkable: a row without a disposition
+/// column fails to parse instead of being silently skipped, which is the
+/// failure that let an exemption go unrecorded.
 struct DecisionRecord<'record> {
-    /// The ADR 0007 source text, read once per check.
-    text: &'record str,
+    /// Module file name to its disposition, for every row Table 1 declares.
+    dispositions: BTreeMap<&'record str, &'record str>,
 }
 
 impl<'record> DecisionRecord<'record> {
-    /// Wraps record text for the exemption guards.
-    const fn new(text: &'record str) -> Self { Self { text } }
-
-    /// Returns the disposition cell of the row naming `module`.
+    /// Parses the disposition table out of `text`.
     ///
-    /// Table 1 lists both exempt and newtype modules, so a module name alone
-    /// does not record a decision. The disposition cell distinguishes
-    /// `exact-path rule` from `below threshold` or `newtypes`.
-    fn disposition(&self, module: &str) -> Option<&'record str> {
-        let named = format!("`{module}`");
-        self.text
-            .lines()
-            .find(|line| line.starts_with('|') && line.contains(&named))
-            .and_then(|row| row.split('|').nth(3))
-            .map(str::trim)
+    /// Table 1 has a module column and a disposition column. Header and rule
+    /// rows are skipped; a module row whose disposition cell is missing is an
+    /// error, because the record would otherwise appear to say nothing.
+    fn parse(text: &'record str) -> Result<Self, String> {
+        let mut dispositions = BTreeMap::new();
+        for line in text.lines() {
+            let Some(module) = table_module(line) else {
+                continue;
+            };
+            let disposition = line
+                .split('|')
+                .nth(3)
+                .map(str::trim)
+                .filter(|cell| !cell.is_empty())
+                .ok_or_else(|| format!("ADR 0007 has no disposition column for {module}"))?;
+            dispositions.insert(module, disposition);
+        }
+        if dispositions.is_empty() {
+            return Err("ADR 0007 declares no Module and Disposition table".to_owned());
+        }
+        Ok(Self { dispositions })
     }
 
     /// Requires the record to give `path` the exempt disposition.
@@ -247,9 +257,9 @@ impl<'record> DecisionRecord<'record> {
         let Some(module) = path.rsplit('/').next() else {
             return Err(format!("{path} has no file name component"));
         };
-        match self.disposition(module) {
-            Some(EXEMPTION) => Ok(()),
-            Some(other) => Err(format!(
+        match self.dispositions.get(module) {
+            Some(&disposition) if disposition == EXEMPTION => Ok(()),
+            Some(&other) => Err(format!(
                 "{path} is exempted but ADR 0007 records the disposition {other:?}, not \
                  {EXEMPTION:?}"
             )),
@@ -258,6 +268,15 @@ impl<'record> DecisionRecord<'record> {
             )),
         }
     }
+}
+
+/// Returns the module a disposition-table row declares, if `line` is one.
+///
+/// A row names its module in backticks in the first column; the header and the
+/// alignment row use plain text there, so they yield `None`.
+fn table_module(line: &str) -> Option<&str> {
+    let cell = line.strip_prefix('|')?.split('|').next()?.trim();
+    cell.strip_prefix('`')?.strip_suffix('`')
 }
 
 /// The decision record names every exempt module, so the set stays reviewable.
@@ -274,7 +293,7 @@ fn decision_record_records_every_exempt_module() -> Result<(), String> {
     let text = directory
         .read_to_string(DECISION_RECORD)
         .map_err(|error| format!("ADR 0007 is not readable: {error}"))?;
-    let record = DecisionRecord::new(&text);
+    let record = DecisionRecord::parse(&text)?;
     for path in EXEMPT_PATHS {
         record.require_exemption_recorded(path)?;
     }
@@ -282,6 +301,10 @@ fn decision_record_records_every_exempt_module() -> Result<(), String> {
 }
 
 /// One exempt module's source, paired with the path a failure message names.
+///
+/// The pairing is not cosmetic: it lets the guard take one argument, and it is
+/// what the rejecting case constructs, so a fixture can supply a module whose
+/// text carries a directive without the guard needing a filesystem.
 struct ModuleSource<'source> {
     /// The repository-relative module path.
     path: &'source str,
@@ -322,7 +345,7 @@ fn exempt_modules_carry_no_inline_directive() -> Result<(), String> {
         let text = directory
             .read_to_string(path)
             .map_err(|error| format!("the exempt module {path} is not readable: {error}"))?;
-        ModuleSource::new(path, &text).require_no_inline_directive()?;
+        require_no_inline_directive(path, &text)?;
     }
     Ok(())
 }

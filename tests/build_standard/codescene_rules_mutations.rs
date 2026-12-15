@@ -242,34 +242,48 @@ fn decision_record_rejects_a_non_exempt_disposition() {
     let path = "tests/build_standard/ci_reachability.rs";
     let exempt_row = "| `ci_reachability.rs` | 48.1% | exact-path rule | 9.68 | 10.00 |";
     assert!(
-        DecisionRecord::new(exempt_row)
-            .require_exemption_recorded(path)
+        DecisionRecord::parse(exempt_row)
+            .and_then(|record| record.require_exemption_recorded(path))
             .is_ok(),
         "an exempt disposition must be accepted"
     );
 
     let below_threshold = "| `ci_reachability.rs` | 48.1% | below threshold | 10.00 | 10.00 |";
     assert!(
-        DecisionRecord::new(below_threshold)
-            .require_exemption_recorded(path)
+        DecisionRecord::parse(below_threshold)
+            .and_then(|record| record.require_exemption_recorded(path))
             .is_err(),
         "a module recorded as below threshold must not count as exempted"
     );
 
     let newtypes = "| `ci_reachability.rs` | 48.1% | newtypes | 10.00 | 10.00 |";
     assert!(
-        DecisionRecord::new(newtypes)
-            .require_exemption_recorded(path)
+        DecisionRecord::parse(newtypes)
+            .and_then(|record| record.require_exemption_recorded(path))
             .is_err(),
         "a module recorded as newtypes must not count as exempted"
     );
 
-    let unnamed = "Table 1 lists no row for this module.";
+    let unnamed = "| `ci_reachability_make.rs` | 40.7% | newtypes | 10.00 | 10.00 |";
     assert!(
-        DecisionRecord::new(unnamed)
-            .require_exemption_recorded(path)
+        DecisionRecord::parse(unnamed)
+            .and_then(|record| record.require_exemption_recorded(path))
             .is_err(),
-        "a module the record never names must be rejected"
+        "a module with no row in the record must be rejected"
+    );
+
+    // A row that names a module but omits its disposition would otherwise be
+    // skipped, so an exemption could go unrecorded and still pass.
+    let truncated = "| `ci_reachability.rs` | 48.1% |";
+    assert!(
+        DecisionRecord::parse(truncated).is_err(),
+        "a module row with no disposition column must fail to parse"
+    );
+
+    let no_table = "ADR 0007 records no table at all.";
+    assert!(
+        DecisionRecord::parse(no_table).is_err(),
+        "a record with no disposition table must fail to parse"
     );
 }
 
