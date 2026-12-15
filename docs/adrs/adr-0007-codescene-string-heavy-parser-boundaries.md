@@ -92,8 +92,9 @@ that changes both the rule file and the contract test described below.
 
 ### What this decision is not
 
-- It is not a waiver of the ten findings. The rules file records which paths are
-  exempt and why, and CodeScene continues to show the overrides in Scope.
+- It is not an unbounded waiver. The rules file records which paths are exempt
+  and why, the set is exact, and the contract test fails when it widens. It is
+  a scoped disable of one factor for eight recorded paths, as described above.
 - It is not a function-level suppression. No `@codescene` directive is added,
   and the factor is module-level so a directive could not apply.
 - It is not a threshold or profile change. No threshold is overridden and no
@@ -108,11 +109,27 @@ The train forbids hiding a finding. CodeScene offers two customization
 mechanisms: function-level directives and JSON rule sets. This factor is
 module-level, so a directive cannot target it. The JSON rule set is therefore
 the only mechanism that can scope the factor to the paths where the string is
-the domain, and it keeps the override visible: the file is version-controlled,
-each path carries its reason, CodeScene lists every override in Scope, and the
-contract test refuses a widened set. The owner authorizes this exact-path
-disposition as the issue's option (b); it is not a blanket waiver, and any
-widening needs a new decision.
+the domain.
+
+What a `0.0` weight actually does must be stated plainly, because the issue
+excludes suppression as a remedy. CodeScene documents `0.0` as disabling the
+rule, so the factor stops contributing to Code Health, virtual code review,
+delta analysis and pull-request quality gates for the matching paths.[^2] The
+analysis Scope view lists the *override*, not the finding that the override
+suppresses. This decision is therefore a scoped, recorded disable for eight
+named paths, not a mechanism that keeps the finding visible.
+
+It remains distinguishable from an inline suppression in four respects that the
+contract enforces: the disable is repository-local and version-controlled
+rather than buried in source; each path carries its written reason; it covers
+only the non-critical `String Heavy Function Arguments` factor; and the exact
+path set is asserted by a test, so widening it fails until ADR 0007 and the
+contract change together. The owner records that as the issue's option (b), an
+authorized interpretation rather than a silent waiver, and any widening still
+needs a new decision. A reviewer who reads the issue's no-suppression clause as
+barring any `0.0` weight would have to reject this disposition and require the
+source-level remedy for all eight modules instead; that reading is a policy
+decision for the owner, not a gap in this contract.
 
 ## Provenance and approval
 
@@ -169,8 +186,8 @@ record claims no new hosted run.
 | `ci_reachability_make_tools.rs`           | 76.5% | exact-path rule | 9.68    | 10.00 |
 | `ci_reachability_runner.rs`               | 58.3% | newtypes        | 10.00   | 10.00 |
 
-_Table 1: Measured Code Health scores per module with and without the
-exact-path rule sets._
+*Table 1: Measured Code Health scores per module with and without the
+exact-path rule sets.*
 
 The two modules without an exemption are below the threshold on the current
 source. Only the eight that still report the factor are exempted, so the rule
@@ -194,6 +211,10 @@ rule file.
   proving the exemptions are load-bearing rather than stale.
 - `tests/build_standard/codescene_rules.rs` holds the exact path set, the single
   rule override, the per-path rationale, and the absence of inline directives.
+- Each guard has a rejecting case in `codescene_rules_mutations.rs`, so a guard
+  that is deleted or inverted fails a test rather than passing on the real tree.
+- Table 1 records the exempt disposition for every path in `EXEMPT_PATHS`; a
+  module named in the record for another reason does not count as exempted.
 - `make check-fmt`, `make lint`, `make test` and `make markdownlint` pass.
 - The hosted CodeScene pull-request check no longer reports the ten findings.
 
