@@ -124,12 +124,23 @@ contract enforces: the disable is repository-local and version-controlled
 rather than buried in source; each path carries its written reason; it covers
 only the non-critical `String Heavy Function Arguments` factor; and the exact
 path set is asserted by a test, so widening it fails until ADR 0007 and the
-contract change together. The owner records that as the issue's option (b), an
-authorized interpretation rather than a silent waiver, and any widening still
-needs a new decision. A reviewer who reads the issue's no-suppression clause as
-barring any `0.0` weight would have to reject this disposition and require the
-source-level remedy for all eight modules instead; that reading is a policy
-decision for the owner, not a gap in this contract.
+contract change together.
+
+The owner has resolved the reading of the no-suppression clause. Issue #257
+allows, as option (b), "an authoritative interpretation of the applicable
+CodeScene rule consistent with the train's no-suppression requirement". The
+owner reads that clause as barring an *unrecorded* or *unbounded* suppression —
+a directive buried in source, a threshold relaxation, a profile edit, or a
+silent widening of the rule file — and as satisfied by the scoped disable
+described above, because the rule file is reviewed, every path is justified,
+the set is exact and test-guarded, and only one non-critical factor is
+affected. The source-level alternative was weighed and rejected: the issue's
+own source vet found no further genuine abstractions, so requiring one per
+module would produce exactly the "one-field wrappers" the issue also forbids.
+
+This is a recorded decision, not an automated exemption. Reopening it means
+changing this ADR and the contract together, and any widening still needs a new
+decision.
 
 ## Provenance and approval
 
@@ -137,6 +148,11 @@ decision for the owner, not a gap in this contract.
   issue [#257][issue-257]. This ADR records that decision; the pull request
   that introduces it is the review gate. Any widening still needs separate
   authorization.
+- **No-suppression reconciliation:** the owner confirmed on 15 December 2026
+  that the scoped, recorded disable satisfies issue #257's option (b), and that
+  the clause bars unrecorded or unbounded suppression rather than any `0.0`
+  weight. The reasoning and the rejected alternative are recorded under
+  "Relation to the no-suppression requirement".
 - **Rule semantics:** CodeScene `String Heavy Function Arguments`, a
   module-level factor measured as the share of string parameters, with a
   reported threshold of 39%. The override names only this factor, so no
