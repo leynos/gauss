@@ -300,38 +300,13 @@ fn decision_record_records_every_exempt_module() -> Result<(), String> {
     Ok(())
 }
 
-/// One exempt module's source, paired with the path a failure message names.
+/// Reports whether `source` carries an inline `CodeScene` directive.
 ///
-/// The pairing is not cosmetic: it lets the guard take one argument, and it is
-/// what the rejecting case constructs, so a fixture can supply a module whose
-/// text carries a directive without the guard needing a filesystem.
-struct ModuleSource<'source> {
-    /// The repository-relative module path.
-    path: &'source str,
-    /// The module's full text.
-    text: &'source str,
-}
-
-impl<'source> ModuleSource<'source> {
-    /// Wraps one module's path and text for the directive guard.
-    const fn new(path: &'source str, text: &'source str) -> Self { Self { path, text } }
-
-    /// Requires the module to carry no inline `CodeScene` directive.
-    ///
-    /// Reading supplied text rather than a path keeps the rule checkable
-    /// against a fixture, so a mutation case can prove the guard rejects a
-    /// directive instead of only observing that the real modules are clean.
-    fn require_no_inline_directive(&self) -> Result<(), String> {
-        if self.text.contains("@codescene") {
-            return Err(format!(
-                "{} carries an inline CodeScene directive; ADR 0007 authorizes exact-path rule \
-                 weights only",
-                self.path
-            ));
-        }
-        Ok(())
-    }
-}
+/// The check is a predicate over supplied text rather than a filesystem read, so
+/// a fixture can prove it rejects a directive instead of only observing that the
+/// real modules happen to be clean. Naming the offending module is the caller's
+/// job, which keeps this to a single argument.
+fn has_inline_directive(source: &str) -> bool { source.contains("@codescene") }
 
 /// Exempt modules carry no inline directive, so the remedy stays config-only.
 ///
@@ -345,7 +320,12 @@ fn exempt_modules_carry_no_inline_directive() -> Result<(), String> {
         let text = directory
             .read_to_string(path)
             .map_err(|error| format!("the exempt module {path} is not readable: {error}"))?;
-        ModuleSource::new(path, &text).require_no_inline_directive()?;
+        if has_inline_directive(&text) {
+            return Err(format!(
+                "{path} carries an inline CodeScene directive; ADR 0007 authorizes exact-path \
+                 rule weights only"
+            ));
+        }
     }
     Ok(())
 }

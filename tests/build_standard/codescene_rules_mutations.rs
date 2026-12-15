@@ -13,9 +13,9 @@ use serde_json::{Value, json};
 use super::{
     DecisionRecord,
     EXEMPT_PATHS,
-    ModuleSource,
     RULE,
     exact_path,
+    has_inline_directive,
     only_rule_override,
     rationale,
     validated_paths,
@@ -287,17 +287,17 @@ fn decision_record_rejects_a_non_exempt_disposition() {
     );
 }
 
-/// The inline-directive guard rejects a source carrying a `CodeScene` directive.
+/// The inline-directive predicate rejects a source carrying a `CodeScene`
+/// directive.
 ///
-/// The guard reads supplied text, so this case fails if the check is removed or
-/// inverted rather than merely observing that the real modules are clean.
+/// The predicate reads supplied text, so this case fails if the check is
+/// removed or inverted rather than merely observing that the real modules are
+/// clean.
 #[test]
 fn inline_directive_guard_rejects_a_directive() {
     let clean = "/// A reviewed module.\npub fn classify(text: &str) -> &str { text }\n";
     assert!(
-        ModuleSource::new("fixture", clean)
-            .require_no_inline_directive()
-            .is_ok(),
+        !has_inline_directive(clean),
         "a source without a directive must be accepted"
     );
 
@@ -306,9 +306,7 @@ fn inline_directive_guard_rejects_a_directive() {
         "pub fn classify(t: &str) -> &str { t }\n"
     );
     assert!(
-        ModuleSource::new("fixture", directive)
-            .require_no_inline_directive()
-            .is_err(),
+        has_inline_directive(directive),
         "a source carrying an inline directive must be rejected"
     );
 }
