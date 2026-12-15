@@ -11,13 +11,13 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use super::{
+    DecisionRecord,
     EXEMPT_PATHS,
+    ModuleSource,
     RULE,
     exact_path,
     only_rule_override,
     rationale,
-    require_exemption_recorded,
-    require_no_inline_directive,
     validated_paths,
 };
 
@@ -242,25 +242,33 @@ fn decision_record_rejects_a_non_exempt_disposition() {
     let path = "tests/build_standard/ci_reachability.rs";
     let exempt_row = "| `ci_reachability.rs` | 48.1% | exact-path rule | 9.68 | 10.00 |";
     assert!(
-        require_exemption_recorded(exempt_row, path).is_ok(),
+        DecisionRecord::new(exempt_row)
+            .require_exemption_recorded(path)
+            .is_ok(),
         "an exempt disposition must be accepted"
     );
 
     let below_threshold = "| `ci_reachability.rs` | 48.1% | below threshold | 10.00 | 10.00 |";
     assert!(
-        require_exemption_recorded(below_threshold, path).is_err(),
+        DecisionRecord::new(below_threshold)
+            .require_exemption_recorded(path)
+            .is_err(),
         "a module recorded as below threshold must not count as exempted"
     );
 
     let newtypes = "| `ci_reachability.rs` | 48.1% | newtypes | 10.00 | 10.00 |";
     assert!(
-        require_exemption_recorded(newtypes, path).is_err(),
+        DecisionRecord::new(newtypes)
+            .require_exemption_recorded(path)
+            .is_err(),
         "a module recorded as newtypes must not count as exempted"
     );
 
     let unnamed = "Table 1 lists no row for this module.";
     assert!(
-        require_exemption_recorded(unnamed, path).is_err(),
+        DecisionRecord::new(unnamed)
+            .require_exemption_recorded(path)
+            .is_err(),
         "a module the record never names must be rejected"
     );
 }
@@ -273,7 +281,9 @@ fn decision_record_rejects_a_non_exempt_disposition() {
 fn inline_directive_guard_rejects_a_directive() {
     let clean = "/// A reviewed module.\npub fn classify(text: &str) -> &str { text }\n";
     assert!(
-        require_no_inline_directive("fixture", clean).is_ok(),
+        ModuleSource::new("fixture", clean)
+            .require_no_inline_directive()
+            .is_ok(),
         "a source without a directive must be accepted"
     );
 
@@ -282,7 +292,9 @@ fn inline_directive_guard_rejects_a_directive() {
         "pub fn classify(t: &str) -> &str { t }\n"
     );
     assert!(
-        require_no_inline_directive("fixture", directive).is_err(),
+        ModuleSource::new("fixture", directive)
+            .require_no_inline_directive()
+            .is_err(),
         "a source carrying an inline directive must be rejected"
     );
 }

@@ -210,37 +210,53 @@ fn rule_sets_are_exact_documented_and_authorized() -> Result<(), String> {
     Ok(())
 }
 
-/// Returns the disposition cell of the decision record's row naming `module`.
+/// The decision record's text, as the guard reads it.
 ///
-/// Table 1 lists both exempt and newtype modules, so a module name alone does
-/// not record a decision. The disposition cell is what distinguishes
-/// `exact-path rule` from `below threshold` or `newtypes`.
-fn exemption_disposition<'record>(record: &'record str, module: &str) -> Option<&'record str> {
-    let named = format!("`{module}`");
-    record
-        .lines()
-        .find(|line| line.starts_with('|') && line.contains(&named))
-        .and_then(|row| row.split('|').nth(3))
-        .map(str::trim)
+/// Pairing the text with the path a message names keeps the disposition and
+/// directive guards taking one argument, so neither reads as a data clump of
+/// loosely related strings.
+struct DecisionRecord<'record> {
+    /// The ADR 0007 source text, read once per check.
+    text: &'record str,
 }
 
-/// Requires the decision record to give `path` the exempt disposition.
-///
-/// A module that the record mentions for another reason — measured as below the
-/// threshold, or repaired with newtypes — has no authorized exemption, so this
-/// rejects it instead of accepting the bare name.
-fn require_exemption_recorded(record: &str, path: &str) -> Result<(), String> {
-    let Some(module) = path.rsplit('/').next() else {
-        return Err(format!("{path} has no file name component"));
-    };
-    match exemption_disposition(record, module) {
-        Some(EXEMPTION) => Ok(()),
-        Some(other) => Err(format!(
-            "{path} is exempted but ADR 0007 records the disposition {other:?}, not {EXEMPTION:?}"
-        )),
-        None => Err(format!(
-            "{path} is exempted but ADR 0007 never records a disposition for {module}"
-        )),
+impl<'record> DecisionRecord<'record> {
+    /// Wraps record text for the exemption guards.
+    const fn new(text: &'record str) -> Self { Self { text } }
+
+    /// Returns the disposition cell of the row naming `module`.
+    ///
+    /// Table 1 lists both exempt and newtype modules, so a module name alone
+    /// does not record a decision. The disposition cell distinguishes
+    /// `exact-path rule` from `below threshold` or `newtypes`.
+    fn disposition(&self, module: &str) -> Option<&'record str> {
+        let named = format!("`{module}`");
+        self.text
+            .lines()
+            .find(|line| line.starts_with('|') && line.contains(&named))
+            .and_then(|row| row.split('|').nth(3))
+            .map(str::trim)
+    }
+
+    /// Requires the record to give `path` the exempt disposition.
+    ///
+    /// A module the record mentions for another reason — measured as below the
+    /// threshold, or repaired with newtypes — has no authorized exemption, so
+    /// this rejects it instead of accepting the bare name.
+    fn require_exemption_recorded(&self, path: &str) -> Result<(), String> {
+        let Some(module) = path.rsplit('/').next() else {
+            return Err(format!("{path} has no file name component"));
+        };
+        match self.disposition(module) {
+            Some(EXEMPTION) => Ok(()),
+            Some(other) => Err(format!(
+                "{path} is exempted but ADR 0007 records the disposition {other:?}, not \
+                 {EXEMPTION:?}"
+            )),
+            None => Err(format!(
+                "{path} is exempted but ADR 0007 never records a disposition for {module}"
+            )),
+        }
     }
 }
 
@@ -255,28 +271,43 @@ fn require_exemption_recorded(record: &str, path: &str) -> Result<(), String> {
 #[test]
 fn decision_record_records_every_exempt_module() -> Result<(), String> {
     let directory = project_directory()?;
-    let record = directory
+    let text = directory
         .read_to_string(DECISION_RECORD)
         .map_err(|error| format!("ADR 0007 is not readable: {error}"))?;
+    let record = DecisionRecord::new(&text);
     for path in EXEMPT_PATHS {
-        require_exemption_recorded(&record, path)?;
+        record.require_exemption_recorded(path)?;
     }
     Ok(())
 }
 
-/// Requires `source` to carry no inline `CodeScene` directive.
-///
-/// Taking the text rather than a path keeps the rule checkable against a
-/// fixture, so a mutation case can prove the guard rejects a directive instead
-/// of only observing that the real modules happen to be clean.
-fn require_no_inline_directive(path: &str, source: &str) -> Result<(), String> {
-    if source.contains("@codescene") {
-        return Err(format!(
-            "{path} carries an inline CodeScene directive; ADR 0007 authorizes exact-path rule \
-             weights only"
-        ));
+/// One exempt module's source, paired with the path a failure message names.
+struct ModuleSource<'source> {
+    /// The repository-relative module path.
+    path: &'source str,
+    /// The module's full text.
+    text: &'source str,
+}
+
+impl<'source> ModuleSource<'source> {
+    /// Wraps one module's path and text for the directive guard.
+    const fn new(path: &'source str, text: &'source str) -> Self { Self { path, text } }
+
+    /// Requires the module to carry no inline `CodeScene` directive.
+    ///
+    /// Reading supplied text rather than a path keeps the rule checkable
+    /// against a fixture, so a mutation case can prove the guard rejects a
+    /// directive instead of only observing that the real modules are clean.
+    fn require_no_inline_directive(&self) -> Result<(), String> {
+        if self.text.contains("@codescene") {
+            return Err(format!(
+                "{} carries an inline CodeScene directive; ADR 0007 authorizes exact-path rule \
+                 weights only",
+                self.path
+            ));
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 /// Exempt modules carry no inline directive, so the remedy stays config-only.
@@ -288,10 +319,10 @@ fn require_no_inline_directive(path: &str, source: &str) -> Result<(), String> {
 fn exempt_modules_carry_no_inline_directive() -> Result<(), String> {
     let directory = project_directory()?;
     for path in EXEMPT_PATHS {
-        let source = directory
+        let text = directory
             .read_to_string(path)
             .map_err(|error| format!("the exempt module {path} is not readable: {error}"))?;
-        require_no_inline_directive(path, &source)?;
+        ModuleSource::new(path, &text).require_no_inline_directive()?;
     }
     Ok(())
 }
