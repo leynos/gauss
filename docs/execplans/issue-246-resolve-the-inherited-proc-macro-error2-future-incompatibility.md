@@ -7,7 +7,7 @@ be kept up to date as work proceeds.
 
 Status: BLOCKED — two owner dispositions are outstanding. The dependency change
 awaits explicit approval, and the documentation budget is exceeded by
-twenty-one lines, which `D11` records and recommends raising to 400. The
+ninety-five lines, which `D11` records and recommends raising to 500. The
 documentation change itself is complete and delivered as draft pull request
 [#317](https://github.com/leynos/gauss/pull/317).
 
@@ -84,10 +84,10 @@ Counts are net lines (additions minus deletions) unless stated otherwise.
   `Cargo.lock`, and any workspace-exclusion entry.
 - Documentation: more than 350 net lines excluding ExecPlan files. This budget
   is currently exceeded. It was 357 at revision `cda0d05` (349 lines to ADR 007
-  and 8 to `docs/contents.md`), and later amendments and the 8 December
-  upstream re-check raise it to 371, twenty-one over the threshold, measured
-  from merge base `740f414`. The breach is recorded in `D11` and awaits the
-  owner's disposition; the budget has not been revised unilaterally.
+  and 8 to `docs/contents.md`); later amendments, the two upstream re-checks
+  and the Option C restatement raise it to 445, ninety-five over the threshold,
+  measured from merge base `740f414`. The breach is recorded in `D11` and
+  awaits the owner's disposition; the budget has not been revised unilaterally.
 - Dependencies: any dependency change beyond `stacksafe-macro 0.1.4`, a
   published `stacksafe`/`stacksafe-macro` 0.1.5, or the `stacksafe` fixture
   dev-dependency in `crates/test_support` requires escalation.
@@ -109,6 +109,11 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
   maintenance release. Severity: high. Likelihood: high in the short term.
   Mitigation: request the backport, and offer a reviewed vendored
   `stacksafe-macro` 0.1.4 patch as an explicit fallback with a removal trigger.
+- Risk: the GPUI upgrade route is believed to be close at hand and the interim
+  patch is deferred in favour of it. Severity: medium. Likelihood: medium.
+  Mitigation: the constraint moved to `rstest-bdd-harness-gpui` when
+  `gpui 0.3.0` landed, and a mixed resolution still keeps `proc-macro-error2`;
+  the ADR records the resolution evidence rather than the version numbers alone.
 - Risk: a vendored patch drifts from upstream and silently changes macro
   behaviour. Severity: medium. Likelihood: low. Mitigation: copy the published
   0.1.4 source, restrict changes to the error-reporting path, compare generated
@@ -206,14 +211,34 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
   `gpui-pre` instead of `gpui`. ADR 007 records the re-check in its addenda.
   The disposition is unchanged: Option A is still unavailable and Option B
   still awaits approval.
-- [ ] Documentation budget escalation: 371 net documentation lines against a
-  350-line tolerance, twenty-one over. Recorded in `D11` with a recommendation
-  to revise the budget to 400; awaits the owner's acceptance.
+- [x] (2026-12-15) Upstream re-checked again.
+  [`fast/stacksafe#18`](https://github.com/fast/stacksafe/issues/18) is still
+  open with no comments, and no 0.1.5 is published. The GPUI side moved:
+  `gpui 0.3.0` (9 December 2026) requires `stacksafe ^1.0` behind an
+  off-by-default `stacker` feature, and `gpui-component 1.0.0`
+  (14 December 2026) requires `gpui =0.3.0`. A scratch resolution of both
+  contains no `stacksafe` or `proc-macro-error2` node; adding
+  `rstest-bdd-harness-gpui 0.6.0` reinstates `gpui 0.2.2` and with it the 0.1
+  macro chain. Option C is restated as C1 and C2, both blocked on an
+  unpublished harness release. See `D12`.
+- [ ] Documentation budget escalation: 445 net documentation lines against a
+  350-line tolerance, ninety-five over. Recorded in `D11` with a recommendation
+  to revise the budget to 500; awaits the owner's acceptance.
 - [ ] `EP-M4` Candidate validated with fresh report and gates; documentation
   and changelog updated; draft pull request opened.
 
 ## Surprises & discoveries
 
+- Observation: `gpui 0.3.0` (9 December 2026) makes `stacksafe` an optional,
+  off-by-default dependency behind a `stacker` feature, and
+  `gpui-component 1.0.0` (14 December 2026) moved to it. Evidence: crates.io
+  dependency and feature records, plus two scratch `cargo generate-lockfile`
+  runs — one with `gpui 0.3.0` and `gpui-component 1.0.0` (496 packages, no
+  `stacksafe`), one adding `rstest-bdd-harness-gpui 0.6.0` (915 packages,
+  `stacksafe`, `stacksafe-macro` and `proc-macro-error2` all present, two
+  `gpui` nodes). Impact: Option C splits into C1 and C2, both large migrations
+  and both blocked on a harness release that does not exist. The interim
+  disposition is unaffected.
 - Observation: `origin/main` advanced from the baseline `740f414` to `d41a1fa`
   (pull request #338, localization catalogues 6.4.2), and this branch is
   fifteen commits behind it while carrying twenty-four of its own. Evidence:
@@ -260,14 +285,16 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
   update lockfile-only, with no repository source change, though the fixture
   dev-dependency and fixtures are still added as `D9` records. Until it exists,
   only a path patch can remove the unmaintained crate while preserving
-  `gpui 0.2.2`. Rejected option: patching `proc-macro-error2` itself. That
-  crate is unmaintained under RUSTSEC-2026-0173, and the upstream fix is
-  unmerged in an archived repository. Date/Author: 2026-11-18, implementation
-  agent, pending owner approval.
-- D2. Decision: do not upgrade `gpui` or `gpui-component`.
-  Rationale: no published `gpui` release admits `stacksafe 1.x`, and
-  `gpui-component 0.5.1` pins `gpui = "0.2.2"`. A fork or Git dependency would
-  be an unreviewed source change and outside the issue's authority.
+  `gpui 0.2.2` at that date. Rejected option: patching `proc-macro-error2`
+  itself. That crate is unmaintained under RUSTSEC-2026-0173, and the upstream
+  fix is unmerged in an archived repository. Date/Author: 2026-11-18,
+  implementation agent, pending owner approval.
+- D2. Decision: do not upgrade `gpui` or `gpui-component` as part of this
+  issue. Rationale at the time: no published `gpui` release admitted
+  `stacksafe 1.x`, and `gpui-component 0.5.1` pins `gpui = "0.2.2"`. A fork or
+  Git dependency would be an unreviewed source change and outside the issue's
+  authority. Superseded in part by `D12`: `gpui 0.3.0` now admits
+  `stacksafe 1.0`, so the decision rests on scope rather than availability.
   Date/Author: 2026-11-18, implementation agent.
 - D3. Decision: record the seven Whitaker findings and the truncated test run
   without fixing or waiving either. Rationale: repository guidance forbids
@@ -341,19 +368,34 @@ macro, one manifest patch, one ADR, and small guide and changelog edits).
 - D11. Decision: escalate the documentation budget breach rather than amend the
   budget. Measured at revision `cda0d05`, the branch added 349 net lines to ADR
   007 and 8 to `docs/contents.md`: 357 lines excluding the ExecPlan, seven over
-  the 350-line tolerance. Later amendments and the 8 December upstream re-check
-  added fourteen more, taking the total to 371 and the excess to twenty-one.
-  The ADR grew because review asked for the baseline evidence, the five
-  dispositions, per-option lockfile consequences, the removal-verification
-  conditions, the re-check record and the amendment record, and each of those
-  is required content rather than padding. Options: trim twenty-one lines of
-  required content, which would remove evidence or a stated condition; or
-  revise the documentation budget to 400 lines. Recommendation: revise the
-  budget, because the excess is about 6% of a value that was itself an initial
-  estimate with no historical comparison. Impact: none on code, manifests or
-  the dependency disposition. This is a deviation from the approved tolerance,
-  so the plan stays `BLOCKED` until the owner accepts it; the budget is not
-  changed here. Date/Author: 2026-11-18, implementation agent.
+  the 350-line tolerance. Later amendments, the two upstream re-checks and the
+  Option C restatement added eighty-eight more, taking the total to 445 and the
+  excess to ninety-five. The ADR grew because review asked for the baseline
+  evidence, the dispositions, per-option lockfile consequences, the
+  removal-verification conditions, the re-check records and the amendment
+  record, and each of those is required content rather than padding. Options:
+  trim ninety-five lines of required content, which would remove evidence or a
+  stated condition; or revise the documentation budget to 500 lines.
+  Recommendation: revise the budget, because the excess is 25% of a value that
+  was itself an initial estimate with no historical comparison, and because a
+  living decision record accrues amendments by design. Impact: none on code,
+  manifests or the dependency disposition. This is a deviation from the
+  approved tolerance, so the plan stays `BLOCKED` until the owner accepts it;
+  the budget is not changed here. Date/Author: 2026-11-18, implementation agent.
+- D12. Decision: keep Option B as the interim disposition and restate Option C
+  as C1 and C2 rather than adopting either now. Rationale: `gpui 0.3.0` and
+  `gpui-component 1.0.0` would remove `proc-macro-error2` outright, which is
+  strictly better than a vendored patch, but they require a GPUI API migration
+  across the whole UI layer and cannot be resolved today because
+  `rstest-bdd-harness-gpui 0.6.0` requires `gpui ^0.2.2`. A scratch project
+  with the harness present resolves two `gpui` nodes and keeps
+  `proc-macro-error2`, so "upgrade GPUI" is not a fix that exists yet. Rejected
+  option: dropping the harness and rewriting the GPUI behavioural tests in this
+  change, which would breach the plan's interface and file tolerances and mix a
+  major migration into an E0365 fix. Impact: the ADR's Option C entry,
+  comparison table, decision outcome, known risks and footnote now distinguish
+  the strategic route from the interim one. Date/Author: 2026-12-15,
+  implementation agent.
 
 ## Outcomes & retrospective
 
@@ -385,6 +427,11 @@ Lessons:
 - The 0.1 line is abandoned in practice. `fast/stacksafe` publishes 1.0.x only,
   and `gpui 0.2.2` pins its consumers to `^0.1`, so no consumer-side registry
   update exists until one side moves.
+- "Wait for GPUI" is not a plan. `gpui 0.3.0` did arrive with `stacksafe ^1.0`,
+  and `gpui-component 1.0.0` followed it, but the constraint simply moved to
+  `rstest-bdd-harness-gpui`, which still requires `gpui ^0.2.2`. A dependency
+  pin relocates along the graph; it does not disappear, and each move has to be
+  re-derived from a resolution attempt rather than assumed.
 - A 0.1.5 backport is the smallest unblocking change. It is requested as
   `fast/stacksafe#18`, and the `stacksafe-macro 1.0.2` change is its exact
   template, so the request asks for a known patch rather than a design.
@@ -404,6 +451,13 @@ root package owns the GPUI application and its integration tests.
 requires `stacksafe = "0.1"`. `stacksafe 0.1.4` requires
 `stacksafe-macro = "=0.1.4"`, and that macro crate requires
 `proc-macro-error2 = "2"`.
+
+`gpui 0.3.0` reverses that: it requires `stacksafe ^1.0`, and only when its
+`stacker` feature is enabled. `gpui-component 1.0.0` requires `gpui =0.3.0`, but
+`rstest-bdd-harness-gpui 0.6.0` still requires `gpui ^0.2.2`. Since the
+harness is a dev-dependency used by every GPUI behavioural test, the workspace
+cannot yet resolve exclusively on the 0.3 line, and a mixed resolution keeps
+`gpui 0.2.2` and with it `proc-macro-error2`.
 
 The repository gate commands are defined in `Makefile`:
 

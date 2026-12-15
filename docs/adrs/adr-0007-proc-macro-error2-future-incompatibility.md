@@ -52,13 +52,15 @@ maintenance branch and no 0.1.5 release, so the 0.1 line stopped at
 `stacksafe-macro 0.1.4` (26 June 2025). A request for a 0.1.5 backport is
 tracked as [`fast/stacksafe#18`][stacksafe-issue].
 
-The consumer constraint is the reason this is not a lockfile-only update.
-`gpui 0.2.2` requires `stacksafe = "0.1"` (`^0.1`), so the resolver cannot
-select any 1.x release. The latest published `gpui` on crates.io remains 0.2.2,
-and `gpui-component 0.5.1` requires `gpui = "0.2.2"`. Zed has merged the
-`stacksafe` bump in its own repository, but has not published a newer crate;
-its maintainers recommend a pinned Git revision until automated releases
-land.[^3]
+The consumer constraint is the reason this was not a lockfile-only update when
+this record was written. `gpui 0.2.2`, the version the workspace locks, requires
+`stacksafe = "0.1"` (`^0.1`), so the resolver cannot select any 1.x release,
+and `gpui-component 0.5.1` requires `gpui = "0.2.2"`. Zed merged the
+`stacksafe` bump in its own repository and, on 9 December 2026, published
+`gpui 0.3.0` with `stacksafe ^1.0` behind an off-by-default `stacker`
+feature.[^3] That release does not resolve the constraint for this workspace,
+because `gpui-component 0.5.1` and `rstest-bdd-harness-gpui 0.6.0` both hold it
+on the 0.2 line; see Option C.
 
 ### Baseline evidence
 
@@ -94,7 +96,8 @@ Recorded on 18 November 2026 before any manifest or lockfile change:
   versions or suppressing diagnostics.
 - Avoid carrying an unmaintained crate with no patched release.
 - Keep `gpui 0.2.2` and `gpui-component 0.5.1`, the versions the application is
-  built and tested against.
+  built and tested against, for any interim change. A deliberate major upgrade
+  is a separate decision with its own scope.
 - Keep `#[stacksafe]` output for valid functions unchanged.
 - Prefer a lockfile-only consumer change when a supported release exists.
 - Keep any interim mechanism reviewed, narrowly scoped, and easy to remove.
@@ -167,15 +170,52 @@ removal.[^4]
 
 ### Option C: upgrade `gpui` and `gpui-component`
 
-Upgrade to a GPUI release whose `stacksafe` requirement admits 1.x. No such
-release is published: `gpui 0.2.2` (22 October 2025) remains the newest crate
-on crates.io, and `gpui-component 0.5.1` pins it. Later `gpui-component`
-releases do not help either: 0.10.0 (16 November 2026) through 0.13.0
-(7 December 2026) depend on `gpui-base` and `gpui-pre` from
-[`longbridge/gpui-kit`](https://github.com/longbridge/gpui-kit), not on `gpui`,
-so adopting any of them would replace the application's GPUI stack rather than
-update a dependency. A Git dependency on Zed would be a large, unreviewed
-source change outside this issue's authority.
+Upgrade to a GPUI release whose `stacksafe` requirement admits 1.x. Such a
+release now exists, but it does not by itself remove the crate.
+
+`gpui 0.3.0` (9 December 2026) changed two things at once. It requires
+`stacksafe ^1.0`, so the resolver can finally leave the 0.1 line. It also makes
+`stacksafe` optional behind a new `stacker` feature, which is not in `default`.
+A scratch project that depends on `gpui 0.3.0` and `gpui-component 1.0.0`
+resolves 496 packages with no `stacksafe`, `stacksafe-macro`,
+`proc-macro-error2` or `proc-macro-error-attr2` node at all.
+
+That leaves two viable sub-options:
+
+- **C1: `gpui 0.3.0` with `gpui-component 1.0.0`.** `gpui-component 1.0.0`
+  (14 December 2026) depends on `gpui =0.3.0`, so the two move together. This
+  is a major-version hop across two crates, because `0.5.1 -> 1.0.0` and
+  `0.2.2 -> 0.3.0` change every API the application's UI layer touches.
+- **C2: `gpui 0.3.0` alone.** `gpui-component` must then be dropped, since no
+  `gpui-component` release admits both `0.2.2` and `0.3.0`.
+
+Keeping `gpui-component 0.5.1` is not a third option. It requires
+`gpui ^0.2.2`, so the resolver would keep `gpui 0.2.2` alongside any `0.3.0`
+tree, `stacksafe 0.1` would survive, and the warning with it. Earlier
+`gpui-component` releases do not help either: 0.10.0 through 0.13.0 depend on
+`gpui-base` and `gpui-pre` from
+[`longbridge/gpui-kit`](https://github.com/longbridge/gpui-kit) rather than on
+`gpui`, so adopting one of them replaces the application's GPUI stack instead
+of updating a dependency; 1.0.0 is the release that returns to `gpui`.
+
+Two further constraints block every sub-option today:
+
+- `rstest-bdd-harness-gpui 0.6.0`, the published release this workspace uses,
+  requires `gpui ^0.2.2`. A scratch project combining `gpui 0.3.0`,
+  `gpui-component 1.0.0` and that harness resolves **two** `gpui` nodes,
+  `0.2.2` and `0.3.0`, and the 0.2.2 node still pulls `stacksafe` 0.1,
+  `stacksafe-macro` 0.1.4 and `proc-macro-error2` 2.0.1. The harness's
+  repository has an unpublished `0.7.0` whose workspace pins `gpui 0.2.2` from
+  a vendored path, so it does not lift the constraint either.
+- The harness type is used by every GPUI behavioural test through
+  `harness = rstest_bdd_harness_gpui::GpuiHarness`, so it cannot simply be
+  removed without rewriting that test surface.
+
+Option C in its C1/C2 forms therefore becomes available only once a
+`rstest-bdd-harness-gpui` release admits `gpui 0.3.0`. None is published, and
+nothing tracks the request. A Git dependency on Zed, or on the harness's
+repository, would be a large, unreviewed source change outside this issue's
+authority.
 
 ### Option D: patch `proc-macro-error2` itself
 
@@ -190,15 +230,17 @@ Disclose the warning, leave the issue open, and wait for upstream. This is
 truthful but does not meet the issue's acceptance criterion that the warning is
 gone.
 
-| Option | Removes the crate | Needs upstream | Source change | Fits `gpui 0.2.2` |
-| ------ | ----------------- | -------------- | ------------- | ----------------- |
-| A      | Yes, at 0.1.5     | Yes            | Fixtures only | Yes               |
-| B      | Yes, immediately  | No             | Vendored      | Yes               |
-| C      | Yes               | Yes            | Large         | No release        |
-| D      | No                | No             | Vendored      | Yes               |
-| E      | No                | No             | None          | Yes               |
+| Option | Removes the crate | Needs upstream | Source change | Fits `gpui 0.2.2`          |
+| ------ | ----------------- | -------------- | ------------- | -------------------------- |
+| A      | Yes, at 0.1.5     | Yes            | Fixtures only | Yes                        |
+| B      | Yes, immediately  | No             | Vendored      | Yes                        |
+| C1     | Yes               | No             | Large         | No, moves to 0.3.0         |
+| C2     | Yes               | No             | Large         | No, drops `gpui-component` |
+| D      | No                | No             | Vendored      | Yes                        |
+| E      | No                | No             | None          | Yes                        |
 
-_Table 1: Dependency disposition options._
+_Table 1: Dependency disposition options. C1 and C2 both also need an
+unpublished `rstest-bdd-harness-gpui` release, so neither is reachable today._
 
 ## Decision outcome / proposed direction
 
@@ -208,6 +250,15 @@ fixtures, with no Gauss source change. Because no such release exists, the
 owner is asked to approve Option B as the interim consumer change, with Option
 A as the removal trigger. If the owner does not approve B, the recorded
 disposition is Option E and the issue remains open with the warning disclosed.
+
+Option C1 is now a real long-term route, but not an interim one. `gpui 0.3.0`
+and `gpui-component 1.0.0` remove `proc-macro-error2` completely, and they are
+the direction the application will have to move in eventually. They also
+require a GPUI API migration across the whole UI layer and an unpublished
+`rstest-bdd-harness-gpui`, so adopting them belongs in a separate change with
+its own plan rather than in a fix for E0365. This record therefore keeps Option
+B as the interim disposition and names C1 as the strategic successor to Option
+A, not as a competitor to it.
 
 Option B is limited to the diagnostic path:
 
@@ -272,9 +323,12 @@ diagnostic expectations be re-validated: leaving it on `^0.1.4` would pull the
 - `stacker` and `psm` are unchanged.
 - Until upstream publishes 0.1.5, the vendored copy must be reviewed whenever
   the dependency graph changes.
-- Any future `gpui` release that admits `stacksafe 1.x` is a preferred removal
-  route, provided the fixture dev-dependency moves to the same line; track Zed
-  issue #66275 and discussion #55271.[^3]
+- `gpui 0.3.0` now satisfies the removal condition that used to be missing: it
+  admits `stacksafe 1.x`, and its `stacker` feature is off by default. It is
+  still not a removal route today, because `gpui-component 0.5.1` and
+  `rstest-bdd-harness-gpui 0.6.0` hold the workspace on the 0.2 line. The
+  removal route opens when both admit `gpui 0.3.0`; see Option C1.
+  `gpui-component 1.0.0` already does; the harness does not.[^3]
 
 ## References
 
@@ -302,9 +356,14 @@ diagnostic expectations be re-validated: leaving it on `^0.1.4` would pull the
 
 [^3]: Zed merged the `stacksafe` bump in
     [`zed-industries/zed#62468`](https://github.com/zed-industries/zed/pull/62468)
-    but has not published a newer `gpui` crate. See
+    and closed
     [`zed-industries/zed#66275`](https://github.com/zed-industries/zed/issues/66275)
-    and [discussion #55271](https://github.com/zed-industries/zed/discussions/55271).
+    on 30 October 2026. `gpui 0.3.0` was published to crates.io on
+    9 December 2026 and requires `stacksafe ^1.0` behind an off-by-default
+    `stacker` feature. The earlier recommendation to pin a Git revision applied
+    while no release carried the bump; it no longer does. See
+    [discussion #55271](https://github.com/zed-industries/zed/discussions/55271)
+    for the release follow-up.
 
 [^4]: [`IanTeda/Personal-Ledger#517`](https://github.com/IanTeda/Personal-Ledger/issues/517),
     opened 11 November 2026, tracks removing exactly such a
@@ -359,5 +418,20 @@ diagnostic expectations be re-validated: leaving it on `^0.1.4` would pull the
   0.1.4 (26 June 2025), and the newest releases remain 1.0.3 (27 July 2026).
   `gpui 0.2.2` still requires `stacksafe ^0.1`, and `gpui-component 0.13.0`
   (7 December 2026) still depends on `gpui-base` and `gpui-pre` rather than
-  `gpui`. Neither removal route has opened, so Option A and the GPUI route to
-  Option C remain unavailable and the disposition is unchanged.
+  `gpui`. Neither removal route had opened as of that date, so Option A and the
+  GPUI route to Option C were unavailable and the disposition was unchanged.
+- **2026-12-15:** Re-checked again. [`fast/stacksafe#18`][stacksafe-issue] is
+  still open with no comments and no edits. crates.io still publishes no 0.1.5
+  and no `stacksafe` release newer than 1.0.3. The GPUI side has moved:
+  `gpui 0.3.0` was published on 9 December 2026 requiring `stacksafe ^1.0`
+  behind an off-by-default `stacker` feature, and `gpui-component 1.0.0`
+  followed on 14 December 2026 requiring `gpui =0.3.0`. A scratch resolution of
+  `gpui 0.3.0` plus `gpui-component 1.0.0` contains no `stacksafe`,
+  `stacksafe-macro`, `proc-macro-error2` or `proc-macro-error-attr2` node.
+  Adding `rstest-bdd-harness-gpui 0.6.0` reinstates a `gpui 0.2.2` node, and
+  with it `stacksafe` 0.1, `stacksafe-macro` 0.1.4 and `proc-macro-error2`
+  2.0.1, because that harness requires `gpui ^0.2.2`. Option C is therefore
+  restated as C1 (move to `gpui 0.3.0` with `gpui-component 1.0.0`) and C2
+  (move to `gpui 0.3.0` and drop `gpui-component`), both blocked on an
+  unpublished `rstest-bdd-harness-gpui` release. Option A and Option B are
+  unchanged, and the disposition remains blocked on the owner's approval.
