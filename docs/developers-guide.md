@@ -627,6 +627,33 @@ parity, duplicate keys, placeholder parity, and lookup. When adding a locale,
 update the module, the registry, the test oracle, and the localization glossary
 together. The translator-facing workflow is in `docs/translators-guide.md`.
 
+### Phase 0 shell lookup boundary
+
+The Phase 0 shell does not re-export the i18n types; it adapts them at its own
+boundary in `src/ui/phase0_shell/localization.rs`.
+
+`Phase0Shell::localize` returns `Result<String, I18nError>` and never
+substitutes the message key, so a caller can tell a successful lookup from a
+failed one. `Phase0Shell::localize_or_key` exists only for element builders
+that cannot propagate an error: it logs a warning naming the message identifier
+and locale, then substitutes the raw message identifier. The warning is emitted
+through the workspace's `log` dependency, matching the other warnings in
+`src/ui/phase0_shell`; `tracing` is not a direct dependency of any workspace
+crate.
+
+Apply this rule at a call site: propagate when the caller can handle the error,
+and otherwise choose the fallback that reads correctly to a user. Status
+template lookups in `view.rs` pass a caller-supplied fallback string to
+`lookup_template`. Accessibility labels in `a11y_service/tree_builder.rs` use
+documented English fallbacks, because an accessibility tree needs a label even
+when localization fails.
+
+Tests inject a localizer through `Phase0Shell::set_localizer`, which
+`test_helpers.rs` provides only under test, test-support, or coverage
+compilation, so the typed lookup and both fallbacks are exercised against a
+catalogue the test controls. The tests live in
+`src/ui/phase0_shell/view_tests/localization.rs`.
+
 ## The build standard
 
 Development, test, lint, and typecheck builds use the `mold` linker on Linux;
