@@ -22,17 +22,21 @@ const RULES: &str = include_str!(concat!(
 /// The single rule this repository overrides.
 const RULE: &str = "String Heavy Function Arguments";
 
+/// The decision record every exemption must be recorded in.
+const DECISION_RECORD: &str = "docs/adrs/adr-0007-codescene-string-heavy-parser-boundaries.md";
+
 /// The exact paths authorized by ADR 0007.
 ///
 /// Adding or removing a path means changing the decision record and this list
 /// together; the rule file alone is not sufficient.
-const EXEMPT_PATHS: [&str; 7] = [
+const EXEMPT_PATHS: [&str; 8] = [
     "tests/build_standard/ci_reachability.rs",
     "tests/build_standard/ci_reachability_make_source.rs",
     "tests/build_standard/ci_reachability_make_source_controls.rs",
     "tests/build_standard/ci_reachability_make_tests.rs",
     "tests/build_standard/ci_reachability_make_tools.rs",
     "tests/build_standard/ci_reachability_make_trace.rs",
+    "tests/build_standard/ci_reachability_make_python_routes.rs",
     "tests/build_standard/ci_reachability_workflows_tests.rs",
 ];
 
@@ -199,6 +203,33 @@ fn rule_sets_are_exact_documented_and_authorized() -> Result<(), String> {
         directory
             .read_to_string(path)
             .map_err(|error| format!("the exempt module {path} is not readable: {error}"))?;
+    }
+    Ok(())
+}
+
+/// The decision record names every exempt module, so the set stays reviewable.
+///
+/// The rule file and this contract can be updated together while ADR 0007 still
+/// describes a smaller set; a packaging change once added an exemption that way.
+/// Naming each module in the decision record is what makes a widened set
+/// reviewable as a decision rather than as a config edit, so this guard fails
+/// when a module is exempted without being recorded.
+#[test]
+fn decision_record_names_every_exempt_module() -> Result<(), String> {
+    let directory = project_directory()?;
+    let record = directory
+        .read_to_string(DECISION_RECORD)
+        .map_err(|error| format!("ADR 0007 is not readable: {error}"))?;
+    for path in EXEMPT_PATHS {
+        let Some(module) = path.rsplit('/').next() else {
+            return Err(format!("{path} has no file name component"));
+        };
+        if !record.contains(module) {
+            return Err(format!(
+                "{path} is exempted but ADR 0007 never names {module}; record the decision before \
+                 widening the set"
+            ));
+        }
     }
     Ok(())
 }

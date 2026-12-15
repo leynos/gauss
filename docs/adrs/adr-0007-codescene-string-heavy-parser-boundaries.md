@@ -74,7 +74,7 @@ Genuine parse boundaries now carry validating newtypes:
 - `RunnerLabel` in `ci_reachability_runner.rs` is constructed only from a
   literal label, so host classification never re-validates a raw scalar.
 
-The seven remaining modules are exempted in
+The eight remaining modules are exempted in
 `.codescene/code-health-rules.json`. Each rule set:
 
 - names exactly one repository-relative path, with no glob metacharacter;
@@ -151,7 +151,7 @@ widening needs a new decision.
 Three evidence sets stay distinct. The ratios are the local findings on the
 17 October 2026 candidate described in issue #257. The `Without exemption` and
 `With exemption` scores are a fresh local re-measurement of the current tree
-with the installed `cs` 1.0.56: the first removes the seven rule sets
+with the installed `cs` 1.0.56: the first removes the eight rule sets
 temporarily, the second applies the committed file. The published-head findings
 are the hosted pull-request deltas recorded under Provenance and approval; this
 record claims no new hosted run.
@@ -164,7 +164,7 @@ record claims no new hosted run.
 | `ci_reachability.rs`                      | 48.1% | exact-path rule | 9.68    | 10.00 |
 | `ci_reachability_make.rs`                 | 40.7% | newtypes        | 10.00   | 10.00 |
 | `ci_reachability_make_source_controls.rs` | 72.2% | exact-path rule | 9.68    | 10.00 |
-| `ci_reachability_make_python_routes.rs`   | 76.9% | below threshold | 10.00   | 10.00 |
+| `ci_reachability_make_python_routes.rs`   | 76.9% | exact-path rule | 9.68    | 10.00 |
 | `ci_reachability_make_trace.rs`           | 73.9% | exact-path rule | 9.68    | 10.00 |
 | `ci_reachability_make_tools.rs`           | 76.5% | exact-path rule | 9.68    | 10.00 |
 | `ci_reachability_runner.rs`               | 58.3% | newtypes        | 10.00   | 10.00 |
@@ -172,15 +172,25 @@ record claims no new hosted run.
 _Table 1: Measured Code Health scores per module with and without the
 exact-path rule sets._
 
-The three modules without an exemption are below the threshold on the current
-source. Only the seven that still report the factor are exempted, so the rule
+The two modules without an exemption are below the threshold on the current
+source. Only the eight that still report the factor are exempted, so the rule
 file is the smallest set that clears the measured gate.
+
+`ci_reachability_make_python_routes.rs` moved from `below threshold` to
+`exact-path rule` when the packaging work removed its reviewed source
+identities, leaving only argv classification and dropping it to 9.68 under this
+factor. Its exemption is retained here rather than removed: the string is the
+domain for argv classification in the same way as for the other
+`ci_reachability_make_*` readers, so a wrapper around the slice would add
+indirection without an invariant. Adding it widens the previous seven-path set,
+so it is recorded as part of this decision rather than as a silent edit to the
+rule file.
 
 ## Acceptance criteria
 
 - `cs rules-config validate` accepts the rule file.
 - `cs check` reports 10.00 for all ten paths with the committed file.
-- Removing the seven rule sets makes the seven modules report the factor again,
+- Removing the eight rule sets makes the eight modules report the factor again,
   proving the exemptions are load-bearing rather than stale.
 - `tests/build_standard/codescene_rules.rs` holds the exact path set, the single
   rule override, the per-path rationale, and the absence of inline directives.
