@@ -113,7 +113,11 @@ fn apply_exclusions(
     let Some(exclusion) = exclude else {
         return Ok(());
     };
-    remove_exclusions(rows, axis, exclusion)
+    let exclusions = scalar_rows(exclusion, "matrix.exclude", "matrix exclusion")?;
+    for fields in exclusions {
+        remove_excluded_rows(rows, axis, &fields)?;
+    }
+    Ok(())
 }
 
 /// Decode the deduplicated scalar rows listed under one matrix key.
@@ -123,28 +127,6 @@ fn scalar_rows(
     row_context: &str,
 ) -> Result<Vec<BTreeMap<String, String>>, String> {
     unique_scalar_rows(value.sequence(context)?, context, row_context)
-}
-
-/// Apply every exclusion row decoded from `exclusion`.
-fn remove_exclusions(
-    rows: &mut Vec<BTreeMap<String, String>>,
-    axis: &str,
-    exclusion: &Value,
-) -> Result<(), String> {
-    let exclusions = scalar_rows(exclusion, "matrix.exclude", "matrix exclusion")?;
-    remove_exclusion_rows(rows, axis, exclusions)
-}
-
-/// Remove each decoded exclusion row from `rows`.
-fn remove_exclusion_rows(
-    rows: &mut Vec<BTreeMap<String, String>>,
-    axis: &str,
-    exclusions: Vec<BTreeMap<String, String>>,
-) -> Result<(), String> {
-    for fields in exclusions {
-        remove_excluded_rows(rows, axis, &fields)?;
-    }
-    Ok(())
 }
 
 /// Remove every row selected by one exclusion map, refusing ambiguous maps.
@@ -172,25 +154,7 @@ fn apply_inclusions(
     let Some(inclusion) = include else {
         return Ok(());
     };
-    merge_inclusions(rows, axis, inclusion)
-}
-
-/// Merge every include row decoded from `inclusion`.
-fn merge_inclusions(
-    rows: &mut Vec<BTreeMap<String, String>>,
-    axis: &str,
-    inclusion: &Value,
-) -> Result<(), String> {
     let inclusions = scalar_rows(inclusion, "matrix.include", "matrix inclusion")?;
-    merge_include_rows(rows, axis, inclusions)
-}
-
-/// Merge each decoded include row into `rows`.
-fn merge_include_rows(
-    rows: &mut Vec<BTreeMap<String, String>>,
-    axis: &str,
-    inclusions: Vec<BTreeMap<String, String>>,
-) -> Result<(), String> {
     for fields in inclusions {
         merge_or_push_include(rows, axis, fields)?;
     }

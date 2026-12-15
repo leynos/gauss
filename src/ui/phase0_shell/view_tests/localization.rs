@@ -6,10 +6,13 @@
 
 use std::collections::HashMap;
 
-use gpui::TestAppContext;
+use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use super::{super::lookup_template, setup_phase0_shell, update_shell};
-use crate::i18n::{Catalog, I18nError, Locale, Localizer, MessageId};
+use crate::{
+    i18n::{Catalog, I18nError, Locale, Localizer, MessageId},
+    ui::Phase0Shell,
+};
 
 /// Build a localizer whose en-GB catalogue contains only `entries`.
 ///
@@ -25,19 +28,29 @@ fn localizer_with_entries(entries: &[(&str, &str)]) -> Localizer {
     Localizer::with_catalogs(catalogs, Locale::en_gb())
 }
 
+/// Build a shell whose injected localizer contains only `entries`.
+///
+/// Every test below depends on the shell reading the injected localizer rather
+/// than the built-in catalogue, so this seam is shared rather than restated.
+fn shell_with_entries<'a>(
+    cx: &'a mut TestAppContext,
+    entries: &[(&str, &str)],
+) -> (Entity<Phase0Shell>, &'a mut VisualTestContext) {
+    let localizer = localizer_with_entries(entries);
+    let (view, visual_cx) = setup_phase0_shell(cx);
+    update_shell(visual_cx, &view, move |shell| {
+        shell.set_localizer(localizer);
+    });
+    (view, visual_cx)
+}
+
 /// A known key localizes through the injected catalogue.
 ///
 /// The injected value differs from the built-in catalogue so an
 /// implementation that bypasses the injected localizer fails the assertion.
 #[gpui::test]
 fn localize_returns_ok_for_known_key(cx: &mut TestAppContext) {
-    let (view, visual_cx) = setup_phase0_shell(cx);
-    update_shell(visual_cx, &view, |shell| {
-        shell.set_localizer(localizer_with_entries(&[(
-            "tool_mode.draw",
-            "Injected Draw",
-        )]));
-    });
+    let (view, visual_cx) = shell_with_entries(cx, &[("tool_mode.draw", "Injected Draw")]);
 
     let result = visual_cx.read(|app| view.read(app).localize(&MessageId::tool_mode_draw()));
     assert_eq!(
@@ -50,10 +63,7 @@ fn localize_returns_ok_for_known_key(cx: &mut TestAppContext) {
 /// A key missing from every catalogue surfaces an explicit error.
 #[gpui::test]
 fn localize_returns_message_not_found_for_missing_key(cx: &mut TestAppContext) {
-    let (view, visual_cx) = setup_phase0_shell(cx);
-    update_shell(visual_cx, &view, |shell| {
-        shell.set_localizer(localizer_with_entries(&[]));
-    });
+    let (view, visual_cx) = shell_with_entries(cx, &[]);
 
     let message_id = MessageId::from("missing.key");
     let result = visual_cx.read(|app| view.read(app).localize(&message_id));
@@ -70,13 +80,7 @@ fn localize_returns_message_not_found_for_missing_key(cx: &mut TestAppContext) {
 /// The render-boundary helper returns a translation when one exists.
 #[gpui::test]
 fn localize_or_key_returns_translation_for_known_key(cx: &mut TestAppContext) {
-    let (view, visual_cx) = setup_phase0_shell(cx);
-    update_shell(visual_cx, &view, |shell| {
-        shell.set_localizer(localizer_with_entries(&[(
-            "tool_mode.draw",
-            "Injected Draw",
-        )]));
-    });
+    let (view, visual_cx) = shell_with_entries(cx, &[("tool_mode.draw", "Injected Draw")]);
 
     let label = visual_cx.read(|app| view.read(app).localize_or_key(&MessageId::tool_mode_draw()));
     assert_eq!(
@@ -88,10 +92,7 @@ fn localize_or_key_returns_translation_for_known_key(cx: &mut TestAppContext) {
 /// The render-boundary helper falls back to the raw message identifier.
 #[gpui::test]
 fn localize_or_key_falls_back_to_message_id(cx: &mut TestAppContext) {
-    let (view, visual_cx) = setup_phase0_shell(cx);
-    update_shell(visual_cx, &view, |shell| {
-        shell.set_localizer(localizer_with_entries(&[]));
-    });
+    let (view, visual_cx) = shell_with_entries(cx, &[]);
 
     let message_id = MessageId::from("missing.key");
     let label = visual_cx.read(|app| view.read(app).localize_or_key(&message_id));
@@ -101,18 +102,15 @@ fn localize_or_key_falls_back_to_message_id(cx: &mut TestAppContext) {
     );
 }
 
-/// Template lookups prefer a catalogue template when one exists.
+/// Template lookups prefer a catalogue template and otherwise use their fallback.
+///
+/// Both facets are one contract: the caller-supplied fallback is only a
+/// fallback, so a present catalogue template must win over it.
 #[gpui::test]
-fn lookup_template_prefers_catalogue_template(cx: &mut TestAppContext) {
-    let (view, visual_cx) = setup_phase0_shell(cx);
-    update_shell(visual_cx, &view, |shell| {
-        shell.set_localizer(localizer_with_entries(&[(
-            "tool.status.mode",
-            "Catalogue: {tool}",
-        )]));
-    });
+fn lookup_template_prefers_catalogue_then_falls_back(cx: &mut TestAppContext) {
+    let (view, visual_cx) = shell_with_entries(cx, &[("tool.status.mode", "Catalogue: {tool}")]);
 
-    let template = visual_cx.read(|app| {
+    let preferred = visual_cx.read(|app| {
         lookup_template(
             view.read(app),
             &MessageId::tool_status_mode(),
@@ -120,28 +118,15 @@ fn lookup_template_prefers_catalogue_template(cx: &mut TestAppContext) {
         )
     });
     assert_eq!(
-        template, "Catalogue: {tool}",
+        preferred, "Catalogue: {tool}",
         "expected the template lookup to prefer the catalogue template"
     );
-}
 
-/// Template lookups return their caller-supplied fallback on failure.
-#[gpui::test]
-fn lookup_template_returns_fallback_on_failure(cx: &mut TestAppContext) {
-    let (view, visual_cx) = setup_phase0_shell(cx);
-    update_shell(visual_cx, &view, |shell| {
-        shell.set_localizer(localizer_with_entries(&[]));
-    });
-
-    let template = visual_cx.read(|app| {
-        lookup_template(
-            view.read(app),
-            &MessageId::from("missing.template"),
-            "Mode: {tool}",
-        )
-    });
+    let message_id = MessageId::from("missing.template");
+    let fallback =
+        visual_cx.read(|app| lookup_template(view.read(app), &message_id, "Mode: {tool}"));
     assert_eq!(
-        template, "Mode: {tool}",
+        fallback, "Mode: {tool}",
         "expected the template lookup to use its caller fallback"
     );
 }
