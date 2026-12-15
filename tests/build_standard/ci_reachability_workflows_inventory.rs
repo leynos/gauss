@@ -9,7 +9,11 @@ use camino::Utf8PathBuf;
 use super::{Workflow, Workspace, parser};
 
 /// Reads every YAML workflow through the capability root; a missing inventory is not evidence.
-pub(super) fn read_inventory(workspace: &Workspace<'_>) -> Result<Vec<Workflow>, String> {
+///
+/// `pub(crate)` rather than `pub(super)`: the caller re-exports this through
+/// its own `pub(super)` re-export, and a narrower visibility would make that
+/// re-export private.
+pub(crate) fn read_inventory(workspace: &Workspace<'_>) -> Result<Vec<Workflow>, String> {
     let entries = workspace
         .directory
         .read_dir(".github/workflows")
