@@ -25,6 +25,9 @@ const RULE: &str = "String Heavy Function Arguments";
 /// The decision record every exemption must be recorded in.
 const DECISION_RECORD: &str = "docs/adrs/adr-0007-codescene-string-heavy-parser-boundaries.md";
 
+/// The disposition Table 1 uses for an authorized exact-path exemption.
+const EXEMPTION: &str = "exact-path rule";
+
 /// The exact paths authorized by ADR 0007.
 ///
 /// Adding or removing a path means changing the decision record and this list
@@ -207,29 +210,71 @@ fn rule_sets_are_exact_documented_and_authorized() -> Result<(), String> {
     Ok(())
 }
 
+/// Returns the disposition cell of the decision record's row naming `module`.
+///
+/// Table 1 lists both exempt and newtype modules, so a module name alone does
+/// not record a decision. The disposition cell is what distinguishes
+/// `exact-path rule` from `below threshold` or `newtypes`.
+fn exemption_disposition<'record>(record: &'record str, module: &str) -> Option<&'record str> {
+    let named = format!("`{module}`");
+    record
+        .lines()
+        .find(|line| line.starts_with('|') && line.contains(&named))
+        .and_then(|row| row.split('|').nth(3))
+        .map(str::trim)
+}
+
+/// Requires the decision record to give `path` the exempt disposition.
+///
+/// A module that the record mentions for another reason — measured as below the
+/// threshold, or repaired with newtypes — has no authorized exemption, so this
+/// rejects it instead of accepting the bare name.
+fn require_exemption_recorded(record: &str, path: &str) -> Result<(), String> {
+    let Some(module) = path.rsplit('/').next() else {
+        return Err(format!("{path} has no file name component"));
+    };
+    match exemption_disposition(record, module) {
+        Some(EXEMPTION) => Ok(()),
+        Some(other) => Err(format!(
+            "{path} is exempted but ADR 0007 records the disposition {other:?}, not {EXEMPTION:?}"
+        )),
+        None => Err(format!(
+            "{path} is exempted but ADR 0007 never records a disposition for {module}"
+        )),
+    }
+}
+
 /// The decision record names every exempt module, so the set stays reviewable.
 ///
 /// The rule file and this contract can be updated together while ADR 0007 still
 /// describes a smaller set; a packaging change once added an exemption that way.
-/// Naming each module in the decision record is what makes a widened set
-/// reviewable as a decision rather than as a config edit, so this guard fails
-/// when a module is exempted without being recorded.
+/// Recording each module's disposition is what makes a widened set reviewable as
+/// a decision rather than as a config edit, so this guard fails both when a
+/// module is absent from the record and when it is present without the exempt
+/// disposition.
 #[test]
-fn decision_record_names_every_exempt_module() -> Result<(), String> {
+fn decision_record_records_every_exempt_module() -> Result<(), String> {
     let directory = project_directory()?;
     let record = directory
         .read_to_string(DECISION_RECORD)
         .map_err(|error| format!("ADR 0007 is not readable: {error}"))?;
     for path in EXEMPT_PATHS {
-        let Some(module) = path.rsplit('/').next() else {
-            return Err(format!("{path} has no file name component"));
-        };
-        if !record.contains(module) {
-            return Err(format!(
-                "{path} is exempted but ADR 0007 never names {module}; record the decision before \
-                 widening the set"
-            ));
-        }
+        require_exemption_recorded(&record, path)?;
+    }
+    Ok(())
+}
+
+/// Requires `source` to carry no inline `CodeScene` directive.
+///
+/// Taking the text rather than a path keeps the rule checkable against a
+/// fixture, so a mutation case can prove the guard rejects a directive instead
+/// of only observing that the real modules happen to be clean.
+fn require_no_inline_directive(path: &str, source: &str) -> Result<(), String> {
+    if source.contains("@codescene") {
+        return Err(format!(
+            "{path} carries an inline CodeScene directive; ADR 0007 authorizes exact-path rule \
+             weights only"
+        ));
     }
     Ok(())
 }
@@ -246,12 +291,7 @@ fn exempt_modules_carry_no_inline_directive() -> Result<(), String> {
         let source = directory
             .read_to_string(path)
             .map_err(|error| format!("the exempt module {path} is not readable: {error}"))?;
-        if source.contains("@codescene") {
-            return Err(format!(
-                "{path} carries an inline CodeScene directive; ADR 0007 authorizes exact-path \
-                 rule weights only"
-            ));
-        }
+        require_no_inline_directive(path, &source)?;
     }
     Ok(())
 }

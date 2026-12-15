@@ -10,7 +10,16 @@ use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
 
-use super::{EXEMPT_PATHS, RULE, exact_path, only_rule_override, rationale, validated_paths};
+use super::{
+    EXEMPT_PATHS,
+    RULE,
+    exact_path,
+    only_rule_override,
+    rationale,
+    require_exemption_recorded,
+    require_no_inline_directive,
+    validated_paths,
+};
 
 /// A valid fixture document holding exactly the authorized rule sets.
 fn valid_document() -> Value {
@@ -220,4 +229,60 @@ fn field_guards_reject_malformed_values() -> Result<(), String> {
         return Err("a rationale without the issue reference must be rejected".to_owned());
     }
     Ok(())
+}
+
+/// The decision-record guard rejects a module that is named without an exemption.
+///
+/// Naming a module is not recording a decision: the record once named
+/// `ci_reachability_make_python_routes.rs` as `below threshold` while the rule
+/// file exempted it. A guard that compared names alone would have accepted that
+/// drift, so each case below must be rejected on its disposition.
+#[test]
+fn decision_record_rejects_a_non_exempt_disposition() {
+    let path = "tests/build_standard/ci_reachability.rs";
+    let exempt_row = "| `ci_reachability.rs` | 48.1% | exact-path rule | 9.68 | 10.00 |";
+    assert!(
+        require_exemption_recorded(exempt_row, path).is_ok(),
+        "an exempt disposition must be accepted"
+    );
+
+    let below_threshold = "| `ci_reachability.rs` | 48.1% | below threshold | 10.00 | 10.00 |";
+    assert!(
+        require_exemption_recorded(below_threshold, path).is_err(),
+        "a module recorded as below threshold must not count as exempted"
+    );
+
+    let newtypes = "| `ci_reachability.rs` | 48.1% | newtypes | 10.00 | 10.00 |";
+    assert!(
+        require_exemption_recorded(newtypes, path).is_err(),
+        "a module recorded as newtypes must not count as exempted"
+    );
+
+    let unnamed = "Table 1 lists no row for this module.";
+    assert!(
+        require_exemption_recorded(unnamed, path).is_err(),
+        "a module the record never names must be rejected"
+    );
+}
+
+/// The inline-directive guard rejects a source carrying a `CodeScene` directive.
+///
+/// The guard reads supplied text, so this case fails if the check is removed or
+/// inverted rather than merely observing that the real modules are clean.
+#[test]
+fn inline_directive_guard_rejects_a_directive() {
+    let clean = "/// A reviewed module.\npub fn classify(text: &str) -> &str { text }\n";
+    assert!(
+        require_no_inline_directive("fixture", clean).is_ok(),
+        "a source without a directive must be accepted"
+    );
+
+    let directive = concat!(
+        "// @codescene(disable:\"String Heavy Function Arguments\")\n",
+        "pub fn classify(t: &str) -> &str { t }\n"
+    );
+    assert!(
+        require_no_inline_directive("fixture", directive).is_err(),
+        "a source carrying an inline directive must be rejected"
+    );
 }
