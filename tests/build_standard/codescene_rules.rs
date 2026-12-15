@@ -345,7 +345,7 @@ fn exempt_modules_carry_no_inline_directive() -> Result<(), String> {
         let text = directory
             .read_to_string(path)
             .map_err(|error| format!("the exempt module {path} is not readable: {error}"))?;
-        require_no_inline_directive(path, &text)?;
+        ModuleSource::new(path, &text).require_no_inline_directive()?;
     }
     Ok(())
 }
