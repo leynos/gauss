@@ -349,6 +349,23 @@ rstest-bdd-harness-gpui = "0.6.0"
 serial_test = "3"
 ```
 
+The root package also depends on itself, with the facade's `test-support`
+feature enabled:
+
+```toml
+[dev-dependencies]
+gauss = { version = "0.1.0", path = ".", features = ["test-support"] }
+```
+
+`src/lib.rs` gates `pub use gauss_core::test_helpers` behind
+`any(test, feature = "test-support")`. Integration tests compile against the
+library without `cfg(test)`, so the self dev-dependency is what enables the
+facade for them. It follows the same pattern as `crates/gauss-core/Cargo.toml`
+and means a plain `cargo nextest run -p gauss` resolves `gauss::test_helpers`
+without a command-line `--features` flag. Tests owned by `gauss-core` and
+`gauss-svg` keep importing `gauss_core::test_helpers` directly, so neither
+crate gains a dependency on the GPUI application.
+
 Use `proptest` for property-based tests where helper contracts must hold across
 generated inputs, such as non-finite vector values and repeated temporary-file
 cleanup. Keep those properties focused on the invariant under test, with
