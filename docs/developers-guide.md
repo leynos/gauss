@@ -362,9 +362,18 @@ gauss = { version = "0.1.0", path = ".", features = ["test-support"] }
 library without `cfg(test)`, so the self dev-dependency is what enables the
 facade for them. It follows the same pattern as `crates/gauss-core/Cargo.toml`
 and means a plain `cargo nextest run -p gauss` resolves `gauss::test_helpers`
-without a command-line `--features` flag. Tests owned by `gauss-core` and
-`gauss-svg` keep importing `gauss_core::test_helpers` directly, so neither
-crate gains a dependency on the GPUI application.
+without a command-line `--features` flag.
+
+Tests owned by `gauss-core` and `gauss-svg` keep importing
+`gauss_core::test_helpers` directly, so neither crate gains a dependency on the
+GPUI application. That boundary is recorded in the
+[build-time crate move execplan](execplans/build-time-move-model-and-svg-tests.md).
+
+The coverage workflows (`.github/workflows/ci.yml` and
+`.github/workflows/coverage-main.yml`) still pass `features: test-support` to
+their coverage step. That setting is independent of the self dev-dependency: it
+enables the facade for coverage builds, while the self dev-dependency enables
+it for ordinary root test runs.
 
 Use `proptest` for property-based tests where helper contracts must hold across
 generated inputs, such as non-finite vector values and repeated temporary-file
