@@ -8,7 +8,6 @@
 
 use gpui::TestAppContext;
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use test_support::TestSupportError;
 
 use super::*;
@@ -159,5 +158,4 @@ fn history_has_gained_entry(
     name = "Anchor insertion and deletion round-trip through undo and redo",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn anchor_edit_history_scenario(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

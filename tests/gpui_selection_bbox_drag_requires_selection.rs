@@ -25,7 +25,6 @@ use gpui::{Modifiers, MouseButton, TestAppContext};
 use mutable_scenario_data::with_mut_scenario_data;
 use rstest_bdd_macros::{given, scenario, then, when};
 use selection_coordinates::viewport_to_screen_point;
-use serial_test::serial;
 use support::{
     NoDragPress,
     ScenarioContext,
@@ -168,7 +167,6 @@ fn square_remains_unchanged(
     name = "Dragging an unselected shape selects without moving it",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn bbox_drag_requires_preselection(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {

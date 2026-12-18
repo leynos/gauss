@@ -28,7 +28,6 @@ use common::{
 use gauss::model::SelItem;
 use gpui::{Modifiers, MouseButton, TestAppContext, point, px};
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use support::{ScenarioContext, ScenarioStateCleanup, require_point, with_state, with_visual_cx};
 use test_support::TestSupportError;
 
@@ -174,7 +173,6 @@ fn no_drag_is_active(
     name = "Right-clicking in manipulate mode is a no-op",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn right_click_is_noop(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -182,7 +180,6 @@ fn right_click_is_noop(#[from(support::scenario_state_cleanup)] _cleanup: Scenar
     name = "A zero-delta drag is a no-op",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn zero_delta_drag_is_noop(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {

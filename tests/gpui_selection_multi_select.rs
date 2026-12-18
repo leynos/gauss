@@ -29,7 +29,6 @@ use gauss::model::{SelItem, Selection, ShapeId};
 use gpui::{Modifiers, MouseButton, TestAppContext, point, px};
 use mutable_scenario_data::with_mut_scenario_data;
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use support::{
     NoDragPress,
     ScenarioContext,
@@ -228,7 +227,6 @@ fn no_drag_is_active() -> Result<(), TestSupportError> {
     name = "Shift-click toggles multi-selection without dragging",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn shift_click_multi_select(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {

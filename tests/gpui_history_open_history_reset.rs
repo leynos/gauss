@@ -25,7 +25,6 @@ use gpui::TestAppContext;
 use history_bdd_support::{DurableShell, missing};
 use rstest_bdd::Slot;
 use rstest_bdd_macros::{ScenarioState, given, scenario, then, when};
-use serial_test::serial;
 use test_support::{TestSupportError, TestSupportResult};
 use uuid::Uuid;
 
@@ -163,5 +162,4 @@ fn selection_empty(
     name = "Opening a document clears history and selection",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn open_history_reset_scenario(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

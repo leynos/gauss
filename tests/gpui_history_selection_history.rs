@@ -22,7 +22,6 @@ use gpui::{Pixels, Point, TestAppContext, point, px};
 use history_bdd_support::{DurableShell, missing};
 use rstest_bdd::Slot;
 use rstest_bdd_macros::{ScenarioState, given, scenario, then, when};
-use serial_test::serial;
 use test_support::TestSupportError;
 
 /// Dispatch the selection-undo action and wait for the app to settle.
@@ -208,5 +207,4 @@ fn document_unchanged(
     name = "Selection undo and redo do not change the document",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn selection_history_scenario(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
