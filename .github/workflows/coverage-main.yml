@@ -57,7 +57,7 @@ jobs:
           persist-credentials: false
       - name: Setup Rust
         uses: >-
-          leynos/shared-actions/.github/actions/setup-rust@6e99f225cb06684f9e6f89b63a7ca4a04095c067
+          leynos/shared-actions/.github/actions/setup-rust@ac64ac454151aefe368a7dbcf5e36b199f895267
         with:
           install-mold: 'true'
       - name: Install system dependencies
@@ -75,7 +75,7 @@ jobs:
           # .cargo/config.toml.
           RUSTFLAGS: -D warnings
         uses: >-
-          leynos/shared-actions/.github/actions/generate-coverage@6e99f225cb06684f9e6f89b63a7ca4a04095c067
+          leynos/shared-actions/.github/actions/generate-coverage@ac64ac454151aefe368a7dbcf5e36b199f895267
         with:
           features: test-support
           output-path: lcov.info
@@ -93,7 +93,7 @@ jobs:
       - name: Upload coverage data to CodeScene
         if: steps.codescene-token.outputs.available == 'true' && github.ref == 'refs/heads/main'
         uses: >-
-          leynos/shared-actions/.github/actions/upload-codescene-coverage@6e99f225cb06684f9e6f89b63a7ca4a04095c067
+          leynos/shared-actions/.github/actions/upload-codescene-coverage@ac64ac454151aefe368a7dbcf5e36b199f895267
         with:
           path: lcov.info
           format: lcov
