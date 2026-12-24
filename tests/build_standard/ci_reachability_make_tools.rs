@@ -112,6 +112,9 @@ fn classify_cargo(arguments: &[String]) -> Result<Route, String> {
             executing_suite(subcommand_arguments.get(2..).map_or(&[], |rest| rest))
         }
         Some("test") => executing_suite(subcommand_arguments.get(1..).map_or(&[], |rest| rest)),
+        Some("fetch") => {
+            exact_non_suite(subcommand_arguments, &["fetch", "--locked"], "Cargo fetch")
+        }
         Some("build" | "check" | "clean" | "clippy" | "doc" | "fmt" | "metadata" | "package") => {
             Ok(Route::NonSuite)
         }

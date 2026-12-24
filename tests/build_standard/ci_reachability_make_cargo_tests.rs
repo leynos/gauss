@@ -9,6 +9,7 @@ use super::super::{Route, make_tools};
 #[case::make_test_help(&["cargo", "test", "--help"], "--help")]
 #[case::make_test_no_run(&["cargo", "test", "--no-run"], "--no-run")]
 #[case::make_test_list(&["cargo", "test", "--", "--list"], "--list")]
+#[case::make_fetch_unlocked(&["cargo", "fetch"], "unresolved Cargo fetch arguments")]
 #[case::make_nextest_list(&["cargo", "nextest", "list"], "unresolved Cargo subcommand: nextest")]
 fn cargo_nonexecution_modifiers_are_gaps(#[case] words: &[&str], #[case] diagnostic: &str) {
     let baseline = ["cargo", "test", "--workspace"].map(str::to_owned);

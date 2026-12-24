@@ -1,11 +1,12 @@
 //! Reads the shell lines `make -n` prints: which commands a logical line runs, and which of them
 //! compile or run code, so the contract can ask each one to assign `RUSTFLAGS`.
 
-/// Cargo subcommands that inspect or install and compile nothing, so a recipe running
+/// Cargo subcommands that inspect, fetch or install and compile nothing, so a recipe running
 /// one needs no `RUSTFLAGS`. Every other Cargo subcommand, and Whitaker, compiles or runs
 /// code, and a development or held-out recipe must assign the flags it takes there.
 const INSPECTION_SUBCOMMANDS: &[&str] = &[
-    "fmt", "metadata", "doc", "install", "binstall", "audit", "deny", "machete", "version", "help",
+    "fmt", "metadata", "fetch", "doc", "install", "binstall", "audit", "deny", "machete",
+    "version", "help",
 ];
 
 /// Returns whether a command runs a tool that compiles or runs code: Whitaker, or Cargo with a
@@ -17,6 +18,7 @@ const INSPECTION_SUBCOMMANDS: &[&str] = &[
 /// compiles("/home/u/.cargo/bin/cargo test")       -> true (Cargo exports its own path)
 /// compiles("cargo nextest --version")             -> false
 /// compiles("cargo fmt --all --check")             -> false
+/// compiles("cargo fetch --locked")                -> false
 /// ```
 pub fn compiles(command: &str) -> bool {
     let words: Vec<&str> = command.split_whitespace().collect();

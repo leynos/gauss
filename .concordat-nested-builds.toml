@@ -1,0 +1,18 @@
+# The tests that start their own compiler build, what each build is the test of,
+# and the step that pays for a cold one. Concordat's `nested-cargo-test-builds`
+# rule reads this file.
+
+[[builder]]
+path = "crates/gauss-test-macros/tests/fixture_lint_attribute.rs"
+subject = "macro-expansion"
+covered_by = "make:test-warmup"
+
+[[builder]]
+path = "crates/test_support/tests/scenario_state_macro_ui.rs"
+subject = "macro-expansion"
+covered_by = "make:test-warmup"
+
+[[builder]]
+path = "tests/localizer_api.rs"
+subject = "compiler-diagnostics"
+covered_by = "make:test-warmup"
