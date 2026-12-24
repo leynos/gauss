@@ -323,13 +323,23 @@ and history through every adapter. See architecture §§2.7, 6.3 and 7.1.
   - [ ] Reject direct and transitive production dependencies from core to
         adapters. Test both kinds of violation and report the offending path.
 
+**Optional investigation**
+
+[Trial Paralegal](https://github.com/leynos/gauss/issues/357) against
+dispatch, document mutation and external effect boundaries. Reuse findings
+from [ViewKomment](https://github.com/leynos/vk) if available and assess
+which policies and fixtures could serve other df12 projects. Keep any CI
+trial advisory. The spike can remain open when Phase 0.9 closes and Phase 1
+starts. The dependency check in #355 remains mandatory.
+
 ______________________________________________________________________
 
 ## 1. MVP core editing tools and foundation
 
 **Goal**: Deliver the essential drawing and editing experience on top of a
-solid application framework. Complete §0.9 first. Each new tool must exercise
-the shared editor boundary in the headless and adapter parity tests.
+solid application framework. Complete the required checklist in §0.9 first.
+Exercise each new tool through the shared editor boundary in the headless
+and adapter parity tests.
 
 ### 1.1. Shape drawing tools
 
