@@ -19,11 +19,25 @@ use super::{
 };
 
 /// Lists every expected Cargo argv row, in GNU Make's printed order, for a supported profile.
-/// For example, `default` requires four rows while an unknown profile returns an error.
+/// For example, `default` requires six rows while an unknown profile returns an error.
 pub(super) fn expected_cargo_rows(profile: &str) -> Result<Vec<Vec<&'static str>>, String> {
     let cargo = make_tools::PROBE_CARGO;
     match profile {
         "default" => Ok(vec![
+            vec![cargo, "fetch", "--locked"],
+            vec![
+                cargo,
+                "test",
+                "--workspace",
+                "--all-features",
+                "--no-fail-fast",
+                "--test",
+                "fixture_lint_attribute",
+                "--test",
+                "localizer_api",
+                "--test",
+                "scenario_state_macro_ui",
+            ],
             vec![cargo, "nextest", "--version"],
             vec![
                 cargo,
@@ -90,7 +104,7 @@ pub(super) fn require_ordered_cargo_rows(
     Ok(())
 }
 
-/// The Make `test` goal classifies every printed probe, both suite branches, and its doctest.
+/// The Make `test` goal classifies its warm-up, probe, both suite branches, and its doctest.
 #[test]
 fn make_test_inspects_probe_nextest_fallback_and_doctest_rows() {
     let evaluation =
@@ -99,7 +113,7 @@ fn make_test_inspects_probe_nextest_fallback_and_doctest_rows() {
     let rows = cargo_rows(&evaluation);
     let expected = expected_cargo_rows("default").expect("default test rows must be specified");
     require_ordered_cargo_rows(&rows, &expected)
-        .expect("probe, both suite branches and doctest must match their complete argv");
+        .expect("warm-up, probe, both suite branches and doctest must match their complete argv");
 }
 
 /// A later unknown prerequisite cannot be skipped after an earlier suite recipe.

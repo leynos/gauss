@@ -1,4 +1,4 @@
-.PHONY: help all clean test test-ci test-quick build release lint lint-clippy \
+.PHONY: help all clean test test-warmup test-ci test-quick build release lint lint-clippy \
 	lint-whitaker fmt \
 	check-fmt check-integration-test-inventory integration-test-inventory-test \
 	integration-test-inventory-format integration-test-inventory-lint \
@@ -87,7 +87,26 @@ all: check-fmt lint test spelling workflow-contracts ## Perform a comprehensive 
 clean: ## Remove build artifacts
 	$(CARGO) clean
 
-test: spelling-exceptions-test release-publish-intent-test ## Run tests (nextest if available, otherwise cargo test)
+# The test binaries that start their own Cargo build through trybuild. That build
+# is outside the outer test build's dependency graph and has its own target
+# directory, `target/tests/trybuild`, which all three share. On a cold tree each
+# would otherwise compile the dependencies inside a running test, holding a
+# Nextest slot while it queues for that directory's lock and the compiler.
+#
+# `test-warmup` runs them once, one binary at a time, before the timed suite.
+# They are run rather than only built because trybuild builds its scratch
+# project when it runs and has no build-only mode. The compiler flags and
+# feature selection must stay equal to the suite's: trybuild derives its build
+# from the test binary, so other features would warm a different artefact. Add
+# any new trybuild binary here.
+NESTED_WARM_TESTS = --test fixture_lint_attribute --test localizer_api \
+	--test scenario_state_macro_ui
+
+test-warmup: ## Fill the nested Cargo target directory the trybuild tests build in
+	$(CARGO) fetch --locked
+	RUSTFLAGS="$${RUSTFLAGS:+$$RUSTFLAGS }$(RUST_FLAGS) $(STANDARD_RUSTFLAGS)" $(CARGO) test --workspace --all-features --no-fail-fast $(NESTED_WARM_TESTS) $(BUILD_JOBS)
+
+test: spelling-exceptions-test release-publish-intent-test test-warmup ## Run tests (nextest if available, otherwise cargo test)
 	@if RUSTFLAGS="$${RUSTFLAGS:+$$RUSTFLAGS }$(STANDARD_RUSTFLAGS)" $(CARGO) nextest --version >/dev/null 2>&1; then \
 		RUSTFLAGS="$${RUSTFLAGS:+$$RUSTFLAGS }$(RUST_FLAGS) $(STANDARD_RUSTFLAGS)" $(CARGO) nextest run --profile default $(TEST_FLAGS) $(NEXTEST_FLAGS) $(BUILD_JOBS); \
 	else \

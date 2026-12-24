@@ -20,6 +20,7 @@ fi
 if [ "${1-}" = "test" ]; then
     case " $* " in
         *" --doc "*) [ "${GAUSS_FAIL_COMMAND-}" = "doctest" ] && exit 23 ;;
+        *" --test "*) [ "${GAUSS_FAIL_COMMAND-}" = "warm-up" ] && exit 23 ;;
         *) [ "${GAUSS_FAIL_COMMAND-}" = "cargo-test" ] && exit 23 ;;
     esac
 fi

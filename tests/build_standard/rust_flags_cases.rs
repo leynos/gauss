@@ -46,6 +46,7 @@ impl std::fmt::Display for Mutation {
 /// The fake command failures understood by the recorder protocol.
 #[derive(Clone, Copy)]
 pub(super) enum FailureCase {
+    WarmUp,
     NextestRun,
     CargoTest,
     Doctest,
@@ -57,6 +58,7 @@ impl FailureCase {
     /// Returns the recorder protocol token; for example, `Self::Doctest` yields `"doctest"`.
     pub(super) const fn as_str(self) -> &'static str {
         match self {
+            Self::WarmUp => "warm-up",
             Self::NextestRun => "nextest-run",
             Self::CargoTest => "cargo-test",
             Self::Doctest => "doctest",
@@ -84,6 +86,7 @@ pub(super) fn failure_contract(
 /// Reports whether the named fake failing leaf was recorded.
 pub(super) fn reached_failure(observation: &Observation, failure: FailureCase) -> bool {
     observation.calls.iter().any(|call| match failure {
+        FailureCase::WarmUp => is_warm_up_call(call),
         FailureCase::NextestRun => {
             call.arguments.first().map(String::as_str) == Some("nextest")
                 && call.arguments.get(1).map(String::as_str) == Some("run")
@@ -91,6 +94,7 @@ pub(super) fn reached_failure(observation: &Observation, failure: FailureCase) -
         FailureCase::CargoTest => {
             call.arguments.first().map(String::as_str) == Some("test")
                 && !call.arguments.iter().any(|argument| argument == "--doc")
+                && !is_warm_up_call(call)
         }
         FailureCase::Doctest => {
             call.arguments.first().map(String::as_str) == Some("test")
@@ -99,6 +103,13 @@ pub(super) fn reached_failure(observation: &Observation, failure: FailureCase) -
         FailureCase::Clippy => call.arguments.first().map(String::as_str) == Some("clippy"),
         FailureCase::Whitaker => call.arguments.first().map(String::as_str) == Some("--all"),
     })
+}
+
+/// Reports whether a recorded call is the nested-build warm-up, the one Cargo test
+/// run that names its binaries.
+fn is_warm_up_call(call: &Invocation) -> bool {
+    call.arguments.first().map(String::as_str) == Some("test")
+        && call.arguments.iter().any(|argument| argument == "--test")
 }
 
 /// Names the row mutation used to exercise each compiler environment field.
@@ -211,8 +222,9 @@ fn make_test_inputs_are_unexported_and_restate_recipe_flags(
     })
 }
 
-/// Requires controlled Nextest, fallback Cargo and doctest failures to fail Make.
+/// Requires controlled warm-up, Nextest, fallback Cargo and doctest failures to fail Make.
 #[rstest]
+#[case::make_test_warm_up_failure("test", true, FailureCase::WarmUp)]
 #[case::make_test_nextest_failure("test", true, FailureCase::NextestRun)]
 #[case::make_test_fallback_failure("test", false, FailureCase::CargoTest)]
 #[case::make_test_doctest_failure("test", true, FailureCase::Doctest)]
@@ -233,6 +245,26 @@ fn make_test_propagates_each_leaf_failure(
             failure: failure.as_str(),
         })?;
         failure_contract(&observation, failure)
+    })
+}
+
+/// A failed warm-up must stop the gate before the timed suite starts.
+#[test]
+fn make_test_skips_the_suite_after_a_warm_up_failure() -> Result<(), String> {
+    make_input::with_scratch(|scratch| {
+        let observation = scratch.run(&RunRequest {
+            target: "test",
+            host: Host::Linux,
+            rust_flags: RustFlagsInput::CommandLine,
+            nextest_available: true,
+            nextest_flags: "",
+            failure: FailureCase::WarmUp.as_str(),
+        })?;
+        failure_contract(&observation, FailureCase::WarmUp)?;
+        if reached_failure(&observation, FailureCase::NextestRun) {
+            return Err("make test started the timed suite after its warm-up failed".to_owned());
+        }
+        Ok(())
     })
 }
 

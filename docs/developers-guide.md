@@ -67,9 +67,10 @@ access, panic-prone operations, lossy numerical conversions, debug output, and
 the configured Clippy hygiene rules. Add documentation or repair the underlying
 code instead of suppressing a lint.
 
-`make test` runs the full nextest suite, falling back to `cargo test` when
-nextest is unavailable. It then runs the equivalent of the following doctest
-command, so examples compile with all workspace features:
+`make test` first runs `make test-warmup`, then the full nextest suite, falling
+back to `cargo test` when nextest is unavailable. It then runs the equivalent
+of the following doctest command, so examples compile with all workspace
+features:
 
 ```sh
 RUSTFLAGS="-D warnings" RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo test --workspace --doc --all-features
@@ -90,6 +91,19 @@ catalogue implementation, with the diagnostic checked in
 `.config/nextest.toml` sets retries to zero and emits a slow-test warning
 every 60 seconds without an elapsed termination limit. Nested compiler work can
 therefore wait for the shared Cargo lock and compiler admission slots.
+
+`make test-warmup` fetches the locked dependencies, then runs the three
+binaries that start a nested Cargo build through `trybuild`
+(`fixture_lint_attribute`, `localizer_api` and `scenario_state_macro_ui`), one
+at a time and without a nextest deadline. This fills `target/tests/trybuild`,
+the target directory they share, so in the timed suite they reuse the compiled
+dependencies instead of occupying test slots while they queue for a cold build.
+The warm-up uses the suite's compiler flags and features, because a nested
+build made with others is a different artefact. It moves the wait; it does not
+remove it: on a busy host a cold warm-up still waits for the compiler. A
+failure in the warm-up stops `make test` before the suite starts. Add any new
+`trybuild` binary to `NESTED_WARM_TESTS` in the `Makefile`. `make test-ci`,
+`make test-quick` and the hosted coverage job do not run the warm-up.
 
 A nextest setup script, `fetch-locked`, runs `cargo fetch --locked` once before
 any test starts, so a test that starts its own Cargo build does not resolve

@@ -16,7 +16,7 @@ const RUST_FLAGS_INPUT: &str = "-D warnings --cfg=gauss_rust_flags_marker";
 
 /// The development targets that compose `RUST_FLAGS`, and how many commands of each carry it.
 const COMPOSING_TARGETS: &[(&str, usize)] = &[
-    ("test", 3),
+    ("test", 4),
     ("test-ci", 1),
     ("test-quick", 1),
     ("lint", 2),
@@ -197,7 +197,7 @@ fn mutation_diagnostic(
     let (index, field) = match mutation {
         cases::Mutation::Unexport => (0, "presence"),
         cases::Mutation::NextestOption => (0, "argv"),
-        cases::Mutation::FallbackLeak => (1, "argv"),
+        cases::Mutation::FallbackLeak => (3, "argv"),
         cases::Mutation::Restatement => (0, "rustflags"),
         cases::Mutation::FailureMask => {
             return Err(format!("unknown diagnostic for mutation {mutation}"));
@@ -259,7 +259,7 @@ fn nextest_option_mutation_delta(expected: &mut [Invocation]) -> Result<(), Stri
 /// Adds the controlled Nextest options at the fallback command's job argument.
 fn fallback_leak_mutation_delta(expected: &mut [Invocation]) -> Result<(), String> {
     let argv = &mut expected
-        .get_mut(1)
+        .get_mut(3)
         .ok_or_else(|| "missing fallback call".to_owned())?
         .arguments;
     let at = argv

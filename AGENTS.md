@@ -242,18 +242,20 @@ project:
   - `make test` executes:
 
     ```sh
+    make test-warmup
     cargo nextest run --profile default --workspace --all-targets --all-features
     RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo test --workspace --doc --all-features
     ```
 
-    after the `spelling-exceptions-test` prerequisite. The suite runs under
-    `cargo nextest` and falls back to `cargo test` when `cargo-nextest` is not
-    installed. The all-feature doctests then run separately with
-    `RUSTDOC_FLAGS`. The recipe composes `RUSTFLAGS` from any inherited value,
-    `-D warnings`, and the Linux `mold` linker flag. Use `make fmt` (which runs
-    `cargo +nightly-2026-08-07 fmt --all`, then `mdtablefix` and
-    `markdownlint-cli2 --fix` on the Markdown files) to apply formatting fixes
-    reported by the formatter check.
+    after the Python script tests. `make test-warmup` fetches the locked
+    dependencies and compiles what the `trybuild` tests need, outside the timed
+    suite. The suite runs under `cargo nextest` and falls back to `cargo test`
+    when `cargo-nextest` is not installed. The all-feature doctests then run
+    separately with `RUSTDOC_FLAGS`. The recipe composes `RUSTFLAGS` from any
+    inherited value, `-D warnings`, and the Linux `mold` linker flag. Use `make
+    fmt` (which runs `cargo +nightly-2026-08-07 fmt --all`, then `mdtablefix`
+    and `markdownlint-cli2 --fix` on the Markdown files) to apply formatting
+    fixes reported by the formatter check.
 - The authoritative lint tables, thresholds and suppression policy are
   described in the [Lint baseline](docs/developers-guide.md#lint-baseline)
   section of the developer's guide.
@@ -287,6 +289,19 @@ project:
   trait bounds, feature-gated APIs, or other compile-fail and compile-pass
   contracts are relevant to the requirements. Keep compile-time fixtures free
   of unrelated runtime work.
+- **No cold compilation in tests.** A running test must never pay for a cold
+  dependency build. If a test starts its own Cargo or compiler build (through
+  `trybuild`, for example), a warm-up step must fill the target directory that
+  build uses before the timed suite starts, with that build's own features,
+  compiler flags, target and profile. Add the test to the repository's warm-up
+  step, or create one if there is none. Do not raise a timeout, add a retry or
+  rerun the suite to get past a cold build.
+- **No online Cargo installations in tests.** Tests must not run `cargo install`
+  or `cargo binstall` against a registry or any other network source, nor
+  download tools or crates in any other way. Install the tools a test needs
+  before the suite, at a pinned version, and run nested Cargo commands with
+  `--offline` against dependencies that `cargo fetch --locked` has already
+  fetched. Tests of installation logic must use a stand-in for the installer.
 - Add end-to-end tests where a change affects externally observable workflows,
   integration contracts, persistence, command-line behaviour, network
   boundaries, UI flows, or other system-level behaviour.

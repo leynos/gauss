@@ -31,7 +31,7 @@ pub(crate) fn expected_calls(request: &RunRequest<'_>) -> Result<Vec<Invocation>
 /// Selects the inherited or recipe-restated rustdoc flags for one recorded call.
 fn expected_rustdocflags(target: &str, index: usize) -> &'static str {
     match (target, index) {
-        ("test", 2) | ("lint" | "lint-clippy", 0) => RESTATED_RUSTDOCFLAGS,
+        ("test", 4) | ("lint" | "lint-clippy", 0) => RESTATED_RUSTDOCFLAGS,
         _ => INHERITED_RUSTDOCFLAGS,
     }
 }
@@ -76,7 +76,7 @@ fn expected_arguments(request: &RunRequest<'_>) -> Result<Vec<Vec<String>>, Stri
         .collect())
 }
 
-/// Groups the probe, selected test-suite command and doctest command in Make order.
+/// Groups the warm-up, probe, selected test-suite command and doctest command in Make order.
 fn test_argument_groups<'a>(
     request: &RunRequest<'a>,
     test_flags: &'a str,
@@ -93,6 +93,12 @@ fn test_argument_groups<'a>(
         vec!["test", test_flags, jobs]
     };
     vec![
+        vec!["fetch --locked"],
+        vec![
+            "test --workspace --all-features --no-fail-fast",
+            "--test fixture_lint_attribute --test localizer_api --test scenario_state_macro_ui",
+            jobs,
+        ],
         vec!["nextest --version"],
         suite,
         vec!["test --workspace --doc --all-features", jobs],
@@ -113,6 +119,12 @@ fn nextest_argument_groups<'a>(
     vec![vec![command, test_flags, request.nextest_flags, jobs]]
 }
 
+/// Returns whether a recorded call takes the standard development flags. A release build does not,
+/// and neither does `cargo fetch`, the first call of `make test`, because it compiles nothing.
+fn takes_standard_flags(target: &str, index: usize) -> bool {
+    !matches!((target, index), ("release", _) | ("test", 0))
+}
+
 /// Returns effective compiler flags in recipe order for one recorded call.
 fn expected_rustflags(request: &RunRequest<'_>, index: usize) -> String {
     let make_flags = match request.rust_flags {
@@ -121,7 +133,7 @@ fn expected_rustflags(request: &RunRequest<'_>, index: usize) -> String {
         RustFlagsInput::CommandLine => "-D warnings --cfg=gauss_rust_flags_marker",
     };
     let takes_make_flags = match request.target {
-        "test" => index != 0,
+        "test" => !matches!(index, 0 | 2),
         "test-ci" | "test-quick" | "gauss-input-recursive" | "typecheck" | "lint-whitaker" => true,
         "lint" => index == 2,
         _ => false,
@@ -131,7 +143,7 @@ fn expected_rustflags(request: &RunRequest<'_>, index: usize) -> String {
         flags.push(' ');
         flags.push_str(make_flags);
     }
-    if request.target != "release" && request.host.takes_linker_flag() {
+    if takes_standard_flags(request.target, index) && request.host.takes_linker_flag() {
         flags.push_str(" -Clink-arg=-fuse-ld=mold");
     }
     flags
