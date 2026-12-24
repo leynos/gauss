@@ -52,15 +52,15 @@ redesign the feature.
 
 ### 2.1 Everything is an Action (and therefore scriptable)
 
-All user‑visible behaviour must be representable as an **Action → Command**
-pipeline:
+Every editor operation must be accessible through the action dispatcher.
+Document edits follow the **Action → Command** pipeline.
 
 - **UI** invokes actions (buttons, menus, keyboard shortcuts, gestures)
 - **Scripting** invokes the *same* actions (RustPython API)
 - **LLM control** invokes the same actions (via the scripting surface)
-- Actions produce **Commands** that mutate state and are undoable
-
-> If there is no command, the feature doesn’t exist.
+- Document edits produce undoable **Commands**. Editor actions can change
+  selection, switch tools or traverse history without creating a document
+  command. Native window operations belong to the host.
 
 This is required for:
 
@@ -121,6 +121,42 @@ accessibility adapters, printing later) must be isolated behind a small
 “platform boundary”, so Gauss can expand to Windows and FreeBSD even if
 GPUI/platform support evolves. 【111†using-gpui-and-gpui-component.md】
 
+### 2.7 Hexagonal architecture governs editor behaviour
+
+The editor must run without a window, a scripting runtime or a filesystem.
+Dependencies across the application boundary point towards `gauss-core`.
+Adapters translate between the host and the editor. The core owns the meaning
+of an edit, including its consequences for tools, selection and both histories.
+
+The following contracts govern Phase 0.9 and all subsequent work.
+
+- **Dispatch.** GPUI, AccessKit, scripts and headless tests submit model
+  actions to one application service. A concrete Rust API suffices. The
+  service routes editor actions, interprets tool outputs and prepares and
+  applies document commands (§7.1). Command preparation is an internal step.
+- **Results.** Return typed changes, no-ops and errors. Report which parts of
+  the state and histories changed, including any effects of a failed edit.
+  Adapters localize messages, update accessibility trees and schedule paint.
+- **Inspection.** Give callers immutable access to document structure,
+  resources, geometry, selection, viewport, tool and history availability.
+  Queries for applicable actions share the dispatcher's preconditions.
+- **External effects.** Define required capabilities and result types in the
+  core. The host supplies adapters or feeds results back as data. For example,
+  the host chooses a file and uses `gauss-svg` to decode it. The editor
+  accepts the document and resets both histories on successful open.
+  Cancellation and read errors leave the current session intact. Apply the
+  same separation to clipboard and font services as they become necessary.
+
+For example, when a caller requests `DeleteSelection`, the editor chooses
+shapes or anchors from the selection. After deleting shapes it records the
+selection change, clears the selection and resets the select tool. Every
+caller gets those consequences even when no view exists.
+
+Given identical initial state, model actions and external results, adapters
+must produce equivalent document and editor state, undo and redo behaviour,
+and typed outcomes after each step. Compare these in behavioural tests.
+Check production dependency direction separately in continuous integration.
+
 ______________________________________________________________________
 
 ## 3. System Overview
@@ -135,50 +171,17 @@ At a high level, Gauss is a **document editor** with:
 - A *scripting host* (RustPython) and a uniform automation API
 - *Accessibility* (AccessKit) and *localization* as cross-cutting concerns
 
-### 3.1 Component diagram (conceptual)
+### 3.1 Component responsibilities
 
-```text
-+---------------------------+
-|        Gauss UI           |
-|  GPUI Views + Components  |
-|  (toolbars/panels/canvas) |
-+-------------+-------------+
-              |
-              | Actions (keyboard/mouse/menu)
-              v
-+-------------+-------------+
-|     Action / Command Bus  |  <- single “control plane”
-| (validation, routing, log)|
-+------+------+------+------+
-       |      |      |
-       |      |      +---------------------+
-       |      |                            |
-       v      v                            v
-+------+--+ +--+------+              +------+--------+
-| Tools  | | History  |              | Scripting     |
-| (FSMs) | | Undo/Redo|              | (RustPython)  |
-+---+----+ +----+-----+              +------+--------+
-    |           |                           |
-    v           v                           |
-+---+-----------+---------------------------+---+
-|              Engine State (Core)              |
-| Document + Selection + Viewport + Resources   |
-+---+-------------------+-----------------------+
-    |                   |
-    v                   v
-+---+---------+   +-----+-----------------+
-| Renderer    |   | Persistence / Export  |
-| (scene/cache|   | SVG load/save/export  |
-|  GPUI draw) |   +-----------------------+
-+---+---------+
-    |
-    v
-+---+------------------+
-| Accessibility (A11y) |
-| AccessKit tree +     |
-| action requests      |
-+----------------------+
-```
+| Component        | Role            | Contract                   |
+| ---------------- | --------------- | -------------------------- |
+| UI and scripts   | Driving adapter | Actions and queries        |
+| Editor service   | Application     | Dispatch and outcomes      |
+| Engine state     | Domain model    | Document and editor rules  |
+| SVG and platform | Driven adapter  | Data and effect results    |
+| Canvas and tree  | Projection      | Immutable state and events |
+
+*Table 3.1. Component responsibilities at the editor boundary (§2.7).*
 
 ______________________________________________________________________
 
@@ -189,9 +192,9 @@ The PoC identifies GPUI’s “three registers”: **Entities, Views, Elements**
 
 ### 4.1 Recommended mapping
 
-- **Entities**: editor state and shared services
-  - `AppState` (open document(s), selection, viewport, active tool, preferences)
-  - `CommandBus` / `History`
+- **Entities**: host an editor session and shared services
+  - `AppState` holds the session and UI preferences. The session owns the
+    editor state and both histories.
   - `KeymapService`, `LocalizationService`, `A11yService`, `ScriptingService`
 - **Views**: declarative UI that renders toolbars/panels and wires actions
   - `ShellView` (successor to `Phase0Shell`)
@@ -321,16 +324,17 @@ pub struct EngineState {
 `DocumentUndoHistory` in the model layer, backed by `undo_2`, and is now owned
 by `EngineState`. This keeps document state and document history in one engine
 boundary while preserving GPUI-independence. History depth is bounded by
-`keep_last()` with a configurable limit (default 500). Selection history
-remains in the view layer using `gpui_component::History` because it has
-different ownership and lifecycle requirements. This split was driven by
-[ADR-0002](adrs/adr-0002-undo-history-crate-selection.md) and the `undo_2`
-spike. `document_history` stays private and is mutated via explicit
+`keep_last()` with a configurable limit (default 500). The Phase 0 shell
+keeps selection history in `gpui_component::History`. Phase 0.9 moves it into
+the editor while preserving independent undo stacks. Record the change to
+selection ownership through the amendment process for
+[ADR-0002](adrs/adr-0002-undo-history-crate-selection.md).
+The field `document_history` stays private and is mutated via explicit
 `EngineState` methods to keep the engine/view ownership boundary clear.
 
 **Relationship to prepare_command():** The command system's `prepare_command()`
 function takes `&EngineState` rather than individual state pieces, providing a
-unified entry point for action dispatch.
+common preparation step for document edits within dispatch (§2.7).
 
 ### 5.5 Resource and style stores (implemented 2026-02)
 
@@ -659,6 +663,9 @@ Tools do not directly mutate state. Instead, they emit `ToolCommand` outputs:
 - multi-step tools can emit “preview” overlays (not persisted) and commit at end
 - editor-state transitions (for example, mode changes) emit explicit
   `ToolCommand::Set*` variants
+
+Phase 0.9 moves application of tool outputs into the editor. The shell
+continues to translate platform input and render previews.
 
 Implementation status (roadmap 0.5.1 to 0.5.3):
 
@@ -1557,7 +1564,7 @@ Rust structs.
 
 **Design constraints:**
 
-- scripts call Actions/Commands (not private internals)
+- scripts submit actions through the same dispatch port as GPUI (§2.7)
 - scripts can query document state via safe snapshots or read-only handles
 - long operations run async and report progress
 
@@ -1566,8 +1573,8 @@ Rust structs.
 Provide:
 
 - `gauss.app` — open docs, active document, UI info
-- `gauss.doc` — query and edit via commands
-- `gauss.commands` — constructors for command objects
+- `gauss.doc` — inspect snapshots and submit editing actions
+- `gauss.commands` — build action requests for dispatch
 - `gauss.selection` — selection APIs
 - `gauss.export` — export helpers (SVG, raster later)
 - `gauss.events` — subscribe to document change events (optional)
@@ -1775,6 +1782,7 @@ broad feature work accelerates:
 6. **A11yService skeleton** (stable IDs, UI chrome accessibility)
 7. **i18n scaffolding** (string catalogue, localized command names)
 8. **Widget capability audit** (GPUI Component vs custom controls plan)
+9. **Hexagonal editor boundary** (§2.7 and roadmap §0.9, before Phase 1)
 
 Status update: roadmap items `0.5.1` through `0.5.4` implemented the tool
 framework baseline: Tool trait boundary, PenTool extraction, SelectTool
