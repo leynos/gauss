@@ -16,10 +16,9 @@ These principles from the [architecture document](gauss-architecture-design.md)
 are non-negotiable invariants. If a feature violates them, the feature is
 redesigned.
 
-1. **Everything is an Action (and therefore scriptable)**: All user-visible
-   behaviour must be representable as an Action → Command pipeline. UI,
-   scripting, and LLM control all invoke the same actions. If there is no
-   command, the feature does not exist.
+1. **Everything is an Action (and therefore scriptable)**: UI, scripting and
+   LLM control invoke the same editor actions. Document edits produce undoable
+   commands. Editor actions can change tools or traverse history directly.
 
 2. **Single source of truth: document state in the engine**: The document and
    editor state (selection, tool mode, viewport) live in engine state, not in
@@ -43,6 +42,10 @@ redesigned.
 6. **Platform abstraction at the edges**: All platform-specific behaviour
    (dialogs, clipboard, filesystem, accessibility adapters) is isolated behind
    a small platform boundary.
+
+7. **Hexagonal architecture**: The editor owns editing behaviour and exposes
+   action and query ports. Adapters depend on the core. Every editing use
+   case must run headlessly with equivalent results (architecture §2.7).
 
 ## Current state summary
 
@@ -156,7 +159,8 @@ phases depend upon. See architecture document §20.
 
 - [x] 0.1.1. Define typed Action enum.
   - [x] Actions represent user intent (e.g., "Delete Selection").
-  - [x] Actions are dispatchable from UI, scripts, and tests.
+  - [x] Define the shared action vocabulary for UI, scripts and tests.
+        Phase 0.9 unifies execution. Section 1.11 adds the scripting host.
 - [x] 0.1.2. Implement Command dispatch.
   - [x] Commands are concrete, undoable state changes.
   - [x] Commands are serializable for macro recording (optional initially).
@@ -284,13 +288,48 @@ phases depend upon. See architecture document §20.
   - [ ] Gradient editor (Phase 4, may defer).
   - [ ] Ensure consistent focus, keyboard, and a11y behaviour.
 
+### 0.9. Hexagonal editor boundary
+
+[Phase 0.9 tracker](https://github.com/leynos/gauss/issues/348)
+
+**Goal**: Establish one headless editor API before Phase 1. If the editor
+owns each operation in full, the same inputs should produce the same edits
+and history through every adapter. See architecture §§2.7, 6.3 and 7.1.
+
+- [ ] [Centralize dispatch](https://github.com/leynos/gauss/issues/349).
+  - [ ] Route model actions from GPUI and AccessKit through `gauss-core`.
+        Test shape, anchor and empty selections without a window.
+- [ ] [Return typed outcomes](https://github.com/leynos/gauss/issues/350).
+      Requires #349.
+  - [ ] Distinguish changes, no-ops and errors. Verify reported changes
+        against editor state and both histories, including after failure.
+- [ ] [Move history and tools](https://github.com/leynos/gauss/issues/351).
+      Requires #349 and #350.
+  - [ ] Amend ADR-0002 for selection history. Move selection undo and tool
+        transitions into core. Test independent undo, drag and open reset.
+- [ ] [Expose editor queries](https://github.com/leynos/gauss/issues/352).
+      Requires #349.
+  - [ ] Inspect geometry, resources, selection, tools, viewport, history and
+        action availability without changing state or either undo stack.
+- [ ] [Isolate external effects](https://github.com/leynos/gauss/issues/353).
+      Requires #350.
+  - [ ] Exercise SVG open and save with in-memory substitutes. Preserve the
+        current session on cancellation or read failure.
+- [ ] [Prove adapter parity](https://github.com/leynos/gauss/issues/354).
+      Requires #349 through #353.
+  - [ ] Replay the same actions and external results headlessly and through
+        GPUI. Compare state, outcomes and both histories after each step.
+- [ ] [Check dependencies in CI](https://github.com/leynos/gauss/issues/355).
+  - [ ] Reject direct and transitive production dependencies from core to
+        adapters. Test both kinds of violation and report the offending path.
+
 ______________________________________________________________________
 
 ## 1. MVP core editing tools and foundation
 
 **Goal**: Deliver the essential drawing and editing experience on top of a
-solid application framework. This phase completes the Phase 1 vision from the
-feature plan while integrating the architectural foundations.
+solid application framework. Complete §0.9 first. Each new tool must exercise
+the shared editor boundary in the headless and adapter parity tests.
 
 ### 1.1. Shape drawing tools
 
@@ -390,9 +429,9 @@ has been migrated to the model-layer `DocumentUndoHistory` adapter backed by
 `undo_2` — see [ADR-0002](adrs/adr-0002-undo-history-crate-selection.md).
 History depth is bounded by `keep_last()` with a configurable limit, and A/B
 testing infrastructure exists via the `undo_2` API — see ADR-0002 for details.
-Selection history remains on `gpui_component::History`.) In scope: grouping
-audit, optional History panel. Out of scope: preview operation interaction with
-history.
+Phase 0.9 moves selection history out of `gpui_component::History`.) In scope:
+grouping audit and an optional History panel. Preview interaction with history
+remains out of scope.
 
 - [ ] 1.6.1. Audit history grouping. Requires 0.3.2.
   - [ ] Ensure multistep interactions create single undo entries.
@@ -479,7 +518,8 @@ history.
 - [ ] 1.11.2. Design scripting API surface.
   - [ ] Define `gauss.app`, `gauss.doc`, `gauss.commands`, `gauss.selection`
         modules. See architecture §13.2.
-  - [ ] Ensure all UI actions are callable from scripts.
+  - [ ] Route all scriptable editor actions and queries through the Phase 0.9
+        ports. Run the same parity scenarios through RustPython.
 - [ ] 1.11.3. Implement basic script execution.
   - [ ] Add script console or command palette.
   - [ ] Execute Python code that creates shapes.
