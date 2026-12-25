@@ -15,7 +15,6 @@ use gauss::ui::Phase0Shell;
 use gpui::{Modifiers, TestAppContext, point, px};
 use path_prompt::{assert_no_path_prompt, assert_path_prompt};
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use test_support::TestSupportError;
 
 crate::scenario_state!(Option<DurableShell>);
@@ -80,5 +79,4 @@ fn file_path_prompt(
     name = "Clicking Save opens the save prompt",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn clicking_save_opens_prompt(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

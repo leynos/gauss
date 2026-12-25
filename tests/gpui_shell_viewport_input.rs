@@ -25,7 +25,6 @@ use expect_true_support::expect_true;
 use gauss::{model::Vec2, ui::Phase0Shell};
 use gpui::{Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext, TouchPhase, point, px};
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use support::{ScenarioStateCleanup, fresh_shell_with, with_shell};
 use test_support::{TestSupportError, math};
 
@@ -163,7 +162,6 @@ fn world_point_is_preserved(
     name = "Scroll wheel pans the viewport",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn scroll_wheel_pans_viewport(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {
@@ -174,7 +172,6 @@ fn scroll_wheel_pans_viewport(
     name = "Secondary scroll wheel zooms around the cursor",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn secondary_scroll_wheel_zooms_around_cursor(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {

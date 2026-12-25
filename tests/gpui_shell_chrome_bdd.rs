@@ -23,7 +23,6 @@ use expect_true_support::expect_true;
 use gauss::ui::Phase0Shell;
 use gpui::{TestAppContext, point, px};
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use support::{ScenarioStateCleanup, fresh_shell_with, with_shell};
 use test_support::TestSupportError;
 
@@ -148,35 +147,30 @@ fn shell_requests_quit(
 }
 
 #[scenario(path = "tests/features/shell_chrome.feature", name = "Canvas input remains active beneath chrome", harness = rstest_bdd_harness_gpui::GpuiHarness)]
-#[serial]
 fn canvas_input_remains_active(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {
 }
 
 #[scenario(path = "tests/features/shell_chrome.feature", name = "Open button requests a path", harness = rstest_bdd_harness_gpui::GpuiHarness)]
-#[serial]
 fn open_button_requests_path(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {
 }
 
 #[scenario(path = "tests/features/shell_chrome.feature", name = "Save button requests a path", harness = rstest_bdd_harness_gpui::GpuiHarness)]
-#[serial]
 fn save_button_requests_path(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {
 }
 
 #[scenario(path = "tests/features/shell_chrome.feature", name = "Undo and redo buttons update the document", harness = rstest_bdd_harness_gpui::GpuiHarness)]
-#[serial]
 fn undo_redo_buttons_update_document(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {
 }
 
 #[scenario(path = "tests/features/shell_chrome.feature", name = "Quit button requests quit", harness = rstest_bdd_harness_gpui::GpuiHarness)]
-#[serial]
 fn quit_button_requests_quit(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {

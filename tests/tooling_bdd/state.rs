@@ -23,7 +23,7 @@ fn reset_state_after_scenario() {
 }
 
 fn reset_state_before_assignment() {
-    // A serial test thread can be reused after an earlier scenario failed.
+    // A test thread can be reused after an earlier scenario failed.
     reset_state_after_scenario();
 }
 

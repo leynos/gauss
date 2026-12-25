@@ -28,7 +28,6 @@ use gauss::{
 use gpui::TestAppContext;
 use path_prompt::{assert_no_path_prompt, assert_path_prompt};
 use rstest_bdd_macros::{scenario, then, when};
-use serial_test::serial;
 use temp_svg::TempSvgFile;
 use test_support::TestSupportError;
 
@@ -326,7 +325,6 @@ fn saved_svg_is_web_ready() -> Result<(), TestSupportError> {
     name = "Save prompts for a path and writes SVG",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn save_writes_svg(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -334,7 +332,6 @@ fn save_writes_svg(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanu
     name = "Save reports a dangling gradient reference",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn save_dangling_gradient_scenario(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {
 }
 
@@ -343,7 +340,6 @@ fn save_dangling_gradient_scenario(#[from(scenario_state_cleanup)] _cleanup: Sce
     name = "Save reports a dangling pattern reference",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn save_dangling_pattern_scenario(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -351,7 +347,6 @@ fn save_dangling_pattern_scenario(#[from(scenario_state_cleanup)] _cleanup: Scen
     name = "Web-ready export strips Gauss metadata",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn web_ready_strips_metadata(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -359,7 +354,6 @@ fn web_ready_strips_metadata(#[from(scenario_state_cleanup)] _cleanup: ScenarioS
     name = "Web-ready export reports a dangling gradient reference",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn web_ready_dangling_gradient_scenario(
     #[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {
@@ -370,7 +364,6 @@ fn web_ready_dangling_gradient_scenario(
     name = "Web-ready export reports a dangling pattern reference",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn web_ready_dangling_pattern_scenario(
     #[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {

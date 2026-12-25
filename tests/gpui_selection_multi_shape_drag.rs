@@ -22,7 +22,6 @@ use gauss::model::{SelItem, Selection, Shape, ShapeId, Vec2};
 use gpui::{Modifiers, MouseButton, TestAppContext};
 use rstest_bdd_macros::{given, scenario, then, when};
 use selection_coordinates::viewport_to_screen_point;
-use serial_test::serial;
 use support::{
     ScenarioContext,
     ScenarioStateCleanup,
@@ -173,5 +172,4 @@ fn no_drag_is_active(
     name = "Dragging one selected shape moves the full selection",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn multi_shape_drag(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

@@ -45,7 +45,6 @@ use gpui::{
     px,
 };
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use support::{ScenarioStateCleanup, fresh_shell_with, with_shell};
 use test_support::{TestSupportError, TestSupportResult};
 
@@ -329,7 +328,6 @@ fn selection_is_cleared(
     name = "Navigation buttons undo and redo document history",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn navigation_buttons_undo_and_redo_document_history(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {
@@ -340,7 +338,6 @@ fn navigation_buttons_undo_and_redo_document_history(
     name = "Shift navigation buttons undo and redo selection history",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn shift_navigation_buttons_undo_and_redo_selection_history(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {

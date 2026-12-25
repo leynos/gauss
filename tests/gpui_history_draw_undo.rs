@@ -15,7 +15,6 @@ use gauss::{model::ShapeId, ui::GpuiActivatePenTool};
 use gpui::{Pixels, Point, TestAppContext, point, px};
 use history_bdd_support::{DurableShell, missing};
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use test_support::TestSupportError;
 
 #[derive(Default)]
@@ -229,7 +228,6 @@ fn no_history_error(
     name = "Activating the pen tool from manipulate mode allows drawing",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn activate_pen_tool_scenario(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -237,5 +235,4 @@ fn activate_pen_tool_scenario(#[from(scenario_state_cleanup)] _cleanup: Scenario
     name = "Drawing recovers from a stale active path",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn stale_path_scenario(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

@@ -21,7 +21,6 @@ use expect_true_support::expect_true;
 use gauss::ui::Phase0Shell;
 use gpui::TestAppContext;
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use support::{ScenarioStateCleanup, fresh_shell_with, with_shell};
 use test_support::{TestSupportError, TestSupportResult};
 
@@ -120,7 +119,6 @@ fn no_draw_shape_is_active(
     name = "Select tool enters manipulate mode and clears active shape",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn select_tool_enters_manipulate_mode(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {
@@ -131,7 +129,6 @@ fn select_tool_enters_manipulate_mode(
     name = "Draw tools switch edge modes",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn draw_tools_switch_edge_modes(
     #[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {

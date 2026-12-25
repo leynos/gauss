@@ -44,7 +44,6 @@ use gauss::{
 };
 use gpui::TestAppContext;
 use rstest_bdd_macros::{given, scenario, then, when};
-use serial_test::serial;
 use support::{ScenarioStateCleanup, fresh_shell_with, with_shell};
 use test_support::{TestSupportError, TestSupportResult};
 
@@ -316,7 +315,6 @@ fn expect_routed(
     name = "Initial accessibility tree is emitted",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn initial_tree(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -324,7 +322,6 @@ fn initial_tree(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioState
     name = "Shape insertion emits an incremental accessibility update",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn shape_insert(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -332,7 +329,6 @@ fn shape_insert(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioState
     name = "Idle rendering emits no accessibility update",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn idle_render(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -340,7 +336,6 @@ fn idle_render(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateC
     name = "Stale shape selection emits no accessibility update",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn stale_selection(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -348,7 +343,6 @@ fn stale_selection(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioSt
     name = "Close-window action requests quit",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn close_action(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -356,7 +350,6 @@ fn close_action(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioState
     name = "Accessibility close click requests quit",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn a11y_close(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -364,7 +357,6 @@ fn a11y_close(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCl
     name = "Unsupported accessibility action is rejected",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn unsupported_action(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
 
 #[scenario(
@@ -372,5 +364,4 @@ fn unsupported_action(#[from(support::scenario_state_cleanup)] _cleanup: Scenari
     name = "Unknown accessibility node is rejected",
     harness = rstest_bdd_harness_gpui::GpuiHarness,
 )]
-#[serial]
 fn unknown_node(#[from(support::scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
