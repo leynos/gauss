@@ -4,7 +4,7 @@ This index groups Gauss documentation by its purpose and audience.
 
 ## Start here
 
-- [Documentation contents](contents.md) — Find documentation by subject.
+- [Project README](../README.md) — Build and run the editor.
 - [User's guide](users-guide.md) — Learn to use Gauss and its editing tools.
 - [Developer's guide](developers-guide.md) — Build, test, and contribute.
 - [Development roadmap](roadmap.md) — Review planned work and delivery status.
@@ -70,6 +70,11 @@ This index groups Gauss documentation by its purpose and audience.
   — Review the migration notes for rstest-bdd v0.6.0.
 
 ## Execution plans
+
+The [execution plan archive](execplans/) records implementation work. Completed
+plans describe the repository at the time of delivery. Consult the
+[user’s guide](users-guide.md) for current behaviour and the
+[roadmap](roadmap.md) for future work.
 
 ### Command dispatch
 
