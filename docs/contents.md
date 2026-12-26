@@ -42,6 +42,8 @@ This index groups Gauss documentation by its purpose and audience.
 
 ## Guides and reference
 
+- [Paralegal editor trial](paralegal-editor-trial.md) — Review the toolchain
+  blocker and proposed editor policy checks.
 - [Documentation style guide](documentation-style-guide.md) — Follow the
   project's documentation conventions.
 - [Localization style guide](localization-styleguide.md) — Write Gauss
