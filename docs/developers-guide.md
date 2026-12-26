@@ -627,6 +627,25 @@ parity, duplicate keys, placeholder parity, and lookup. When adding a locale,
 update the module, the registry, the test oracle, and the localization glossary
 together. The translator-facing workflow is in `docs/translators-guide.md`.
 
+### Adding a UI message
+
+`MessageId` factory methods provide the stable identifiers used by UI code.
+Factories are named for their UI concept, such as
+`MessageId::chrome_titlebar_recent()` or `MessageId::tool_tooltip_select()`.
+Their keys use dotted namespaces, including `chrome.*`, `tool.tooltip.*`,
+`tool.status.*`, `status.*`, `align.*`, `style.*`, `doc.*`, and `a11y.*`. Keep
+a new key within the namespace of the feature that owns its wording, and add
+the factory beside related methods in `src/i18n/message/factories.rs`.
+
+For a new source-language string, add its key and en-GB value to the relevant
+`insert_*_messages` helper called by `Catalog::default_en_gb()` in
+`src/i18n/catalog/mod.rs`. Add a focused catalogue assertion and include the
+identifier and wording in `docs/localization-glossary.md`. Then use the factory
+at the UI call site and add coverage for the caller's lookup or fallback
+behaviour. Keep message identifiers, source strings and translated catalogue
+entries aligned. The historical extraction sequence is recorded in
+`docs/execplans/0-7-2-extract-ui-strings.md`.
+
 ### Phase 0 shell lookup boundary
 
 The Phase 0 shell does not re-export the i18n types; it adapts them at its own
