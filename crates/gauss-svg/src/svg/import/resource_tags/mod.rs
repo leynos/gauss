@@ -1,19 +1,18 @@
 //! SVG resource and paint parsing helpers.
 
-pub(super) use super::types::{AttributeName, SvgContent, TagName};
-use super::{SvgImportError, resource_tag_attributes::collect_extra_attributes};
-use crate::{
-    model::{
-        Gradient,
-        GradientKind,
-        LinearGradient,
-        PatternResource,
-        RadialGradient,
-        ResourceStore,
-        SymbolResource,
-        Vec2,
-    },
-    svg::metadata::gauss_namespace_declaration,
+use roxmltree::Node;
+
+pub(super) use super::types::{AttributeName, TagName};
+use super::{SvgImportError, inner_xml};
+use crate::model::{
+    Gradient,
+    GradientKind,
+    LinearGradient,
+    PatternResource,
+    RadialGradient,
+    ResourceStore,
+    SymbolResource,
+    Vec2,
 };
 
 mod paint;
@@ -26,7 +25,7 @@ pub(super) use paint::parse_paint_with_opacity;
 /// This currently imports gradients, patterns, and symbols from supported SVG
 /// subsets used by Gauss import/export round-trip flows.
 pub(super) fn parse_resources(
-    svg: SvgContent<'_>,
+    svg: Node<'_, '_>,
     resources: &mut ResourceStore,
 ) -> Result<(), SvgImportError> {
     parse_linear_gradients(svg, resources)?;
@@ -42,12 +41,13 @@ pub(super) fn parse_resources(
 /// for example, `<linearGradient/>` stores those endpoints and no stops.
 /// Missing IDs become empty strings, and numeric or stop errors propagate.
 fn parse_linear_gradients(
-    svg: SvgContent<'_>,
+    svg: Node<'_, '_>,
     resources: &mut ResourceStore,
 ) -> Result<(), SvgImportError> {
-    for raw_block in extract_block_tags(svg, TagName::new("linearGradient")) {
-        let block_content = SvgContent::new(raw_block.as_str());
-        let id = attribute_value(block_content, AttributeName::new("id")).unwrap_or_default();
+    for block_content in elements(svg, TagName::new("linearGradient")) {
+        let id = attribute_value(block_content, AttributeName::new("id"))
+            .unwrap_or_default()
+            .to_owned();
         let x1 = parse_optional_f32(
             attribute_value(block_content, AttributeName::new("x1")),
             0.0,
@@ -85,12 +85,13 @@ fn parse_linear_gradients(
 /// `(0.5, 0.5)`, radius `0.5`, and no focal point. Missing IDs become empty
 /// strings, and numeric or stop errors propagate.
 fn parse_radial_gradients(
-    svg: SvgContent<'_>,
+    svg: Node<'_, '_>,
     resources: &mut ResourceStore,
 ) -> Result<(), SvgImportError> {
-    for raw_block in extract_block_tags(svg, TagName::new("radialGradient")) {
-        let block_content = SvgContent::new(raw_block.as_str());
-        let id = attribute_value(block_content, AttributeName::new("id")).unwrap_or_default();
+    for block_content in elements(svg, TagName::new("radialGradient")) {
+        let id = attribute_value(block_content, AttributeName::new("id"))
+            .unwrap_or_default()
+            .to_owned();
         let cx = parse_optional_f32(
             attribute_value(block_content, AttributeName::new("cx")),
             0.5,
@@ -124,7 +125,7 @@ fn parse_radial_gradients(
 ///
 /// For example, a pattern with `id="p"` and `data-kind="tile"` stores the
 /// body and `data-kind`; `id` is stored separately by the resource store.
-fn parse_patterns(svg: SvgContent<'_>, resources: &mut ResourceStore) {
+fn parse_patterns(svg: Node<'_, '_>, resources: &mut ResourceStore) {
     parse_resource_blocks(
         svg,
         TagName::new("pattern"),
@@ -143,13 +144,14 @@ fn parse_patterns(svg: SvgContent<'_>, resources: &mut ResourceStore) {
 ///
 /// For example, a symbol's `viewBox` is stored separately while attributes
 /// such as `data-kind` remain attached to the resource.
-fn parse_symbols(svg: SvgContent<'_>, resources: &mut ResourceStore) {
+fn parse_symbols(svg: Node<'_, '_>, resources: &mut ResourceStore) {
     parse_resource_blocks(
         svg,
         TagName::new("symbol"),
         &["id", "viewBox"],
         |id, body, extra_attributes, block_content| {
-            let view_box = attribute_value(block_content, AttributeName::new("viewBox"));
+            let view_box = attribute_value(block_content, AttributeName::new("viewBox"))
+                .map(ToOwned::to_owned);
             let _symbol_id = resources.insert_symbol(SymbolResource::new_with_attributes(
                 id,
                 view_box,
@@ -165,135 +167,49 @@ fn parse_symbols(svg: SvgContent<'_>, resources: &mut ResourceStore) {
 /// The callback receives the ID (empty when absent), inner body, attributes
 /// other than `excluded_attributes`, and the original block. For example,
 /// excluding `id` passes it separately and leaves `data-kind` in the list.
-fn parse_resource_blocks<F>(
-    svg: SvgContent<'_>,
-    tag_name: TagName<'_>,
+fn parse_resource_blocks<'a, F>(
+    svg: Node<'a, '_>,
+    tag_name: TagName<'a>,
     excluded_attributes: &[&str],
     mut insert_fn: F,
 ) where
-    F: for<'a> FnMut(String, String, Vec<(String, String)>, SvgContent<'a>),
+    F: FnMut(String, String, Vec<(String, String)>, Node<'_, '_>),
 {
-    for raw_block in extract_block_tags(svg, tag_name) {
-        let block_content = SvgContent::new(raw_block.as_str());
-        let id = attribute_value(block_content, AttributeName::new("id")).unwrap_or_default();
-        let body = inner_tag_body(block_content);
-        let extra_attributes =
-            collect_extra_attributes(block_content.as_str(), excluded_attributes);
+    for block_content in elements(svg, tag_name) {
+        let id = attribute_value(block_content, AttributeName::new("id"))
+            .unwrap_or_default()
+            .to_owned();
+        let body = inner_xml(block_content);
+        let extra_attributes = block_content
+            .attributes()
+            .filter(|attr| !excluded_attributes.contains(&attr.name()))
+            .map(|attr| (attr.name().to_owned(), attr.value().to_owned()))
+            .collect();
         insert_fn(id, body, extra_attributes, block_content);
     }
 }
 
-/// Extract all tags matching `tag_name` from `svg`.
-pub(super) fn extract_single_tags(svg: SvgContent<'_>, tag_name: TagName<'_>) -> Vec<String> {
-    extract_block_tags(svg, tag_name)
+/// Borrow a decoded unqualified attribute, such as a path's `d`.
+pub(super) fn attribute_value<'a>(tag: Node<'a, '_>, name: AttributeName<'_>) -> Option<&'a str> {
+    tag.attribute(name.as_str())
 }
 
-/// Extract drawable `<path>` tags while excluding resource-definition contexts.
-pub(super) fn extract_shape_path_tags(svg: SvgContent<'_>) -> Vec<String> {
-    extract_matching_tags(svg, |node| {
-        node.tag_name().name() == "path" && !has_resource_ancestor(node)
-    })
-}
-
-/// Read a named attribute value from the first element in `tag`.
-pub(super) fn attribute_value(tag: SvgContent<'_>, name: AttributeName<'_>) -> Option<String> {
-    with_parsed_document(tag.as_str(), |_source, document| {
-        let root = document.root_element();
-        let element = if root.tag_name().name() == "gauss-import-wrapper" {
-            root.children().find(roxmltree::Node::is_element)?
-        } else {
-            root
-        };
-        element.attribute(name.as_str()).map(ToOwned::to_owned)
-    })
-    .flatten()
+/// Visit matching elements in source order, including nested gradient stops.
+fn elements<'a, 'input: 'a>(
+    root: Node<'a, 'input>,
+    name: TagName<'a>,
+) -> impl Iterator<Item = Node<'a, 'input>> {
+    root.descendants()
+        .filter(move |node| node.is_element() && node.tag_name().name() == name.as_str())
 }
 
 /// Parse an optional floating-point attribute or use its default.
 /// Missing input returns `default`; malformed text returns `InvalidNumber`.
-fn parse_optional_f32(value: Option<String>, default: f32) -> Result<f32, SvgImportError> {
+fn parse_optional_f32(value: Option<&str>, default: f32) -> Result<f32, SvgImportError> {
     value.map_or(Ok(default), |raw| {
         raw.parse::<f32>()
             .ok()
             .and_then(crate::model::action::finite_scalar)
             .ok_or(SvgImportError::InvalidNumber)
     })
-}
-
-/// Extract full element blocks matching `tag_name` from `svg`.
-pub(super) fn extract_block_tags(svg: SvgContent<'_>, tag_name: TagName<'_>) -> Vec<String> {
-    extract_matching_tags(svg, |node| node.tag_name().name() == tag_name.as_str())
-}
-
-/// Return source slices for element nodes accepted by `is_match`.
-///
-/// Matches are collected in document order; for example, a predicate selecting
-/// `path` returns each matching path's original XML slice. Parse failure yields
-/// an empty vector.
-fn extract_matching_tags(
-    svg: SvgContent<'_>,
-    is_match: impl Fn(roxmltree::Node<'_, '_>) -> bool,
-) -> Vec<String> {
-    with_parsed_document(svg.as_str(), |source, document| {
-        document
-            .root_element()
-            .descendants()
-            .filter(|node| node.is_element() && is_match(*node))
-            .filter_map(|node| source.get(node.range()).map(ToOwned::to_owned))
-            .collect()
-    })
-    .unwrap_or_default()
-}
-
-/// Return the source span between a block element's opening and closing tags.
-///
-/// For example, `<pattern><rect/></pattern>` yields `<rect/>`; an element with
-/// no children, or a fragment that cannot be parsed, yields an empty string.
-fn inner_tag_body(block: SvgContent<'_>) -> String {
-    with_parsed_document(block.as_str(), |source, document| {
-        let root = document.root_element();
-        let element = if root.tag_name().name() == "gauss-import-wrapper" {
-            root.children().find(roxmltree::Node::is_element)?
-        } else {
-            root
-        };
-        let mut children = element.children();
-        let first_child = children.next()?;
-        let last_child = children.next_back().unwrap_or(first_child);
-
-        source
-            .get(first_child.range().start..last_child.range().end)
-            .map(ToOwned::to_owned)
-    })
-    .flatten()
-    .unwrap_or_default()
-}
-
-/// Check whether an element is nested beneath `defs`, `pattern`, or `symbol`.
-///
-/// The node itself is excluded, so a root-level `<path>` returns `false`, while
-/// a `<path>` inside `<defs>` returns `true`.
-fn has_resource_ancestor(node: roxmltree::Node<'_, '_>) -> bool {
-    node.ancestors().skip(1).any(|ancestor| {
-        ancestor.is_element() && matches!(ancestor.tag_name().name(), "defs" | "pattern" | "symbol")
-    })
-}
-
-/// Parse a document or retry a fragment inside the canonical Gauss wrapper.
-///
-/// An unbound `gauss` prefix in a fragment can use the wrapper's declaration.
-/// The callback receives the source used for the successful parse; `None` means
-/// both the direct and wrapped parse failed.
-fn with_parsed_document<T>(
-    fragment: &str,
-    map: impl FnOnce(&str, &roxmltree::Document<'_>) -> T,
-) -> Option<T> {
-    if let Ok(document) = roxmltree::Document::parse(fragment) {
-        return Some(map(fragment, &document));
-    }
-
-    let ns = gauss_namespace_declaration();
-    let wrapped = format!("<gauss-import-wrapper {ns}>{fragment}</gauss-import-wrapper>");
-    let document = roxmltree::Document::parse(wrapped.as_str()).ok()?;
-    Some(map(wrapped.as_str(), &document))
 }

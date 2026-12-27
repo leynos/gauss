@@ -204,6 +204,15 @@ single starting move for each non-empty path, so existing native path syntax
 needs no conversion. Closing uses the latest segment kind, defaulting to a
 line. Repeated closes remain valid.
 
+## SVG file size
+
+Open and native Save accept up to 8 mebibytes (8,388,608 bytes) of UTF-8 SVG,
+including markup, resources, whitespace, and metadata. A larger file leaves the
+current drawing and its history intact. An oversized native save leaves the
+destination untouched. Reduce the file size before opening it, or simplify the
+drawing before saving again. Web-ready export omits editor metadata and does
+not guarantee that the result will reopen in Gauss.
+
 ## SVG Resource Definitions
 
 SVG import accepts negative coordinates and zero lengths. Negative stroke

@@ -42,3 +42,15 @@ Feature: Open SVG file dialog
     Then the open error reports the canonical Gauss namespace declaration
     And the original document and resources are preserved
     And the temporary SVG is cleaned up
+
+  Scenario: An oversized second file preserves the edited drawing
+    Given a temporary SVG with gradient and pattern resources
+    When Open is requested
+    And the temporary SVG is selected
+    Then the selected SVG path is recorded
+    And the document contains one gradient and one pattern
+    When the drawing is edited and a different oversized SVG is prepared
+    And Open is requested
+    And the temporary SVG is selected
+    Then the byte limit error leaves the previous editing session intact
+    And the temporary SVG is cleaned up

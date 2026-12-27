@@ -77,6 +77,21 @@ pub fn gauss_namespace_declaration() -> &'static str { GAUSS_NAMESPACE_DECLARATI
 /// Gauss namespace URI content exists without canonical `xmlns:gauss`
 /// declaration.
 pub fn validate_namespace_policy(svg: &str) -> Result<(), NamespacePolicyError> {
+    parse_validated(svg).map(drop)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Count parser entries on this test thread without coupling parallel tests.
+    pub(super) static PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Parse once and enforce the namespace policy before any resource lookup.
+///
+/// For example, a rebound Gauss prefix fails even on an unused definition.
+pub(super) fn parse_validated(svg: &str) -> Result<roxmltree::Document<'_>, NamespacePolicyError> {
+    #[cfg(test)]
+    PARSES.with(|count| count.set(count.get().saturating_add(1)));
     let document = roxmltree::Document::parse(svg).map_err(|_| NamespacePolicyError::InvalidXml)?;
     let root = document.root_element();
 
@@ -92,7 +107,7 @@ pub fn validate_namespace_policy(svg: &str) -> Result<(), NamespacePolicyError> 
         return Err(NamespacePolicyError::MissingGaussNamespaceDeclaration);
     }
 
-    Ok(())
+    Ok(document)
 }
 
 /// Return whether an element or one of its attributes uses the canonical URI.

@@ -14,27 +14,27 @@
 use super::{
     super::{
         SvgImportError,
-        types::{AttributeName, SvgContent, TagName},
+        types::{AttributeName, TagName},
     },
     attribute_value,
-    extract_single_tags,
+    elements,
 };
 use crate::model::{GradientStop, Paint, ResourceStore, action::UnitF32, parse_hex_rgb};
 
 /// Parse a paint attribute and optional opacity attribute into typed paint.
 pub(in crate::svg::import) fn parse_paint_with_opacity(
-    tag: SvgContent<'_>,
+    tag: roxmltree::Node<'_, '_>,
     paint_attr: AttributeName<'_>,
     opacity_attr: AttributeName<'_>,
     resources: &ResourceStore,
 ) -> Result<Paint, SvgImportError> {
     let paint = match attribute_value(tag, paint_attr) {
         None => Paint::None,
-        Some(value) => parse_colour_with_resources(value.as_str(), resources)?,
+        Some(value) => parse_colour_with_resources(value, resources)?,
     };
     let alpha = match attribute_value(tag, opacity_attr) {
         None => 255,
-        Some(value) => parse_opacity_to_alpha(value.as_str())?,
+        Some(value) => parse_opacity_to_alpha(value)?,
     };
     Ok(paint.with_opacity(alpha))
 }
@@ -43,25 +43,24 @@ pub(in crate::svg::import) fn parse_paint_with_opacity(
 ///
 /// Offsets default to `0.0`, colours to opaque black, and opacity to full.
 pub(super) fn parse_gradient_stops(
-    block: SvgContent<'_>,
+    block: roxmltree::Node<'_, '_>,
 ) -> Result<Vec<GradientStop>, SvgImportError> {
     let mut stops = Vec::new();
 
-    for raw_stop_tag in extract_single_tags(block, TagName::new("stop")) {
-        let stop_tag_content = SvgContent::new(raw_stop_tag.as_str());
+    for stop_tag_content in elements(block, TagName::new("stop")) {
         let offset = attribute_value(stop_tag_content, AttributeName::new("offset"))
-            .map(|value| parse_offset(value.as_str()))
+            .map(parse_offset)
             .transpose()?
             .unwrap_or(0.0);
 
         let colour = attribute_value(stop_tag_content, AttributeName::new("stop-color"))
             .map_or_else(
                 || Ok(Paint::Solid(crate::model::Rgba::new(0, 0, 0, 255))),
-                |value| parse_colour(value.as_str()),
+                parse_colour,
             )?;
 
         let alpha = attribute_value(stop_tag_content, AttributeName::new("stop-opacity"))
-            .map(|value| parse_opacity_to_alpha(value.as_str()))
+            .map(parse_opacity_to_alpha)
             .transpose()?
             .unwrap_or(255);
 

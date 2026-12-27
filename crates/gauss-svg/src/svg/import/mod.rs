@@ -16,9 +16,9 @@ use crate::{
     svg::{metadata, metadata::NamespacePolicyError},
 };
 
+mod drawable;
 mod gauss_attrs;
 mod path_data;
-mod resource_tag_attributes;
 mod resource_tags;
 mod types;
 
@@ -36,6 +36,8 @@ pub struct ImportedSvg {
 /// Errors returned by [`import_svg`] and [`import_svg_with_resources`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SvgImportError {
+    /// Source bytes exceeded the inclusive native document limit.
+    SourceTooLarge,
     /// The input did not contain valid UTF-8 XML-like data we can parse.
     MalformedSvg,
     /// A `<path>` element was missing its required `d` attribute.
@@ -63,6 +65,11 @@ pub enum SvgImportError {
 impl fmt::Display for SvgImportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::SourceTooLarge => write!(
+                f,
+                "SVG source exceeds {} bytes",
+                super::source::MAX_SOURCE_BYTES
+            ),
             Self::MalformedSvg => write!(f, "malformed SVG"),
             Self::MissingPathData => write!(f, "missing path data attribute"),
             Self::UnsupportedPathCommand(cmd) => write!(f, "unsupported path command: {cmd}"),
@@ -107,25 +114,15 @@ pub fn import_svg(svg: &str) -> Result<Document, SvgImportError> {
 /// Returns an [`SvgImportError`] for malformed SVG, unsupported commands, or
 /// invalid references to resources.
 pub fn import_svg_with_resources(svg: &str) -> Result<ImportedSvg, SvgImportError> {
-    // Namespace policy currently runs as an XML preflight check. If import
-    // profiling shows the duplicate parse as hot, fold this into a single
-    // shared XML parse path.
-    metadata::validate_namespace_policy(svg).map_err(map_namespace_policy_error)?;
-
+    super::source::check_source_size(svg.len())?;
+    let xml = metadata::parse_validated(svg).map_err(map_namespace_policy_error)?;
     let mut resources = crate::model::ResourceStore::new();
-    resource_tags::parse_resources(resource_tags::SvgContent::from(svg), &mut resources)?;
-
-    let shape_gauss_meta = gauss_attrs::extract_shape_gauss_metadata(svg);
-    let gauss_metadata_block = gauss_attrs::extract_metadata_block(svg);
-
+    resource_tags::parse_resources(xml.root_element(), &mut resources)?;
+    let gauss_metadata_block = gauss_attrs::extract_metadata_block(&xml);
     let mut doc = Document::new();
-
-    let raw_tags = resource_tags::extract_shape_path_tags(resource_tags::SvgContent::from(svg));
-
-    for (index, raw_tag) in raw_tags.iter().enumerate() {
-        let gauss_meta = shape_gauss_meta.get(index);
-        let shape = parse_shape_from_tag(raw_tag, index, &resources, gauss_meta)?;
-        doc.append_shape(shape);
+    let paths = drawable::paths(xml.descendants(), classify_node);
+    for (index, node) in paths.enumerate() {
+        doc.append_shape(parse_shape_from_tag(node, index, &resources)?);
     }
 
     Ok(ImportedSvg {
@@ -142,12 +139,11 @@ pub fn import_svg_with_resources(svg: &str) -> Result<ImportedSvg, SvgImportErro
 /// invalid Gauss ID becomes the default null ID. For example, omitting
 /// `stroke-width` produces a shape with width `1.0`.
 fn parse_shape_from_tag(
-    raw_tag: &str,
+    tag_content: roxmltree::Node<'_, '_>,
     index: usize,
     resources: &crate::model::ResourceStore,
-    gauss_meta: Option<&gauss_attrs::ShapeGaussMetadata>,
 ) -> Result<Shape, SvgImportError> {
-    let tag_content = resource_tags::SvgContent::from(raw_tag);
+    let gauss_meta = gauss_attrs::extract_gauss_metadata_from_node(tag_content);
     let d = resource_tags::attribute_value(tag_content, resource_tags::AttributeName::from("d"))
         .ok_or(SvgImportError::MissingPathData)?;
 
@@ -179,11 +175,12 @@ fn parse_shape_from_tag(
     .transpose()?
     .unwrap_or(1.0);
 
-    let path = path_data::parse_path_data(&d)?;
+    let path = path_data::parse_path_data(d)?;
     let style = PaintStyle::new_with_paint(stroke, stroke_width, fill);
 
     let shape_id = gauss_meta
-        .and_then(|meta| meta.gauss_id.as_deref())
+        .gauss_id
+        .as_deref()
         .and_then(metadata::shape_id_from_hex)
         .unwrap_or_default();
 
@@ -194,13 +191,26 @@ fn parse_shape_from_tag(
             .map_err(|_| SvgImportError::ShapeIndexOverflow)?,
         style,
         path,
-        name: gauss_meta.and_then(|meta| meta.name.clone()),
-        locked: gauss_meta.is_some_and(|meta| meta.locked),
-        hidden: gauss_meta.is_some_and(|meta| meta.hidden),
-        gauss_metadata: gauss_meta
-            .map(|meta| meta.opaque_attrs.clone())
-            .unwrap_or_default(),
+        name: gauss_meta.name,
+        locked: gauss_meta.locked,
+        hidden: gauss_meta.hidden,
+        gauss_metadata: gauss_meta.opaque_attrs,
     })
+}
+
+/// Preserve original XML spelling, including comments and entity references.
+///
+/// For example, an empty metadata element gives an empty string.
+fn inner_xml(node: roxmltree::Node<'_, '_>) -> String {
+    let Some(first) = node.first_child() else {
+        return String::new();
+    };
+    let last = node.last_child().unwrap_or(first);
+    node.document()
+        .input_text()
+        .get(first.range().start..last.range().end)
+        .unwrap_or_default()
+        .to_owned()
 }
 
 /// Map each namespace preflight failure to its import error counterpart.
@@ -220,3 +230,17 @@ fn map_namespace_policy_error(error: NamespacePolicyError) -> SvgImportError {
         }
     }
 }
+
+/// Distinguish paths and excluded ancestors, including nested groups in defs.
+fn classify_node(node: &roxmltree::Node<'_, '_>) -> (bool, bool) {
+    let is_path = node.is_element() && node.tag_name().name() == "path";
+    let inside_resource = is_path
+        && node.ancestors().skip(1).any(|ancestor| {
+            ancestor.is_element()
+                && matches!(ancestor.tag_name().name(), "defs" | "pattern" | "symbol")
+        });
+    (is_path, inside_resource)
+}
+
+#[cfg(test)]
+mod single_parse_tests;

@@ -114,6 +114,32 @@ Architecture must ensure:
 - Non-SVG editor metadata is stored in a safe, namespaced way (see §10)
 - Export pipeline can optionally strip editor metadata to produce web‑ready SVG
 
+#### SVG source admission
+
+`gauss_svg::svg::source` owns the inclusive 8 MiB (8,388,608 byte) limit. Both
+`import_svg` and `import_svg_with_resources` check the encoded length before
+XML validation through the latter entry point. The GPUI open adapter passes its
+capability-relative file to `read_source`, which reads at most one extra byte
+to distinguish an exact fit from a truncated prefix. Size precedes UTF-8
+decoding. Read failures and invalid encodings remain distinct. Cancellation
+never opens a file. Only a successful import replaces the editing session.
+
+Native Save checks the actual rendered string with `check_source_size` before
+creating directories or writing. Web-ready export has a separate metadata
+policy. This limit bounds source consumption, not the memory used by the XML
+tree, geometry, resources, or the renderer.
+
+The largest repository icon measured 870 bytes. Synthetic drawings with a
+metadata block, one gradient, and 1, 1,000, or 100,000 short paths measured
+173, 42,131, and 4,200,131 bytes respectively. The default allows almost twice
+the largest sample for longer coordinates and metadata. These samples measure
+encoded size only.
+
+Run `kani crates/gauss-svg/proofs/source.rs` to check the production scalar
+decision over all target-sized lengths and limits. The proof assumes a reader
+reports the shorter of the source length and the cap. Reader tests exercise
+short reads, interruption, and error propagation separately.
+
 ### 2.6 Platform abstraction at the edges
 
 All platform-specific behaviour (dialogs, clipboard, filesystem integration,
@@ -1176,15 +1202,25 @@ export mode requests them. The paint child returns no export error: checked
 entry points validate references first, and unchecked serialization renders a
 missing gradient or pattern reference as `none`.
 
-`svg::import` keeps orchestration in `import/mod.rs`.
-`import_svg_with_resources` checks the namespace policy, asks the private
-`resource_tags` module to build the resource store, then parses shape paths
-against those resources. `resource_tags/mod.rs` retains resource traversal and
-gradient, pattern and symbol construction. Its private `resource_tags::paint`
-child interprets paint attributes, gradient stops and numeric attribute values,
-resolves known resource references and returns `SvgImportError` for invalid
-values or missing referenced resources. The extraction changes private
-ownership, not the public SVG entry points.
+`svg::import` keeps orchestration in `import/mod.rs`. Both public import
+functions and the GPUI file adapter converge on `import_svg_with_resources`.
+Its private `metadata::parse_validated` parses one XML document and checks
+namespace policy. Resource and paint readers borrow nodes from that document.
+Original child ranges preserve resource bodies and distinguish absent metadata
+from an empty block. The ordered `drawable::paths` iterator excludes paths
+under definitions, patterns and symbols. Geometry and Gauss attributes come
+from the same surviving node. The standalone proof
+`kani crates/gauss-svg/proofs/drawable.rs` checks four arbitrary descriptors
+for order and identity, trusting XML parsing and ancestor classification.
+Generated import tests exercise that boundary.
+
+The importer resolves shape paint against previously collected resources.
+`resource_tags/mod.rs` retains resource traversal and gradient, pattern and
+symbol construction. Its private `resource_tags::paint` child interprets paint
+attributes, gradient stops and numeric attribute values, resolves known
+resource references and returns `SvgImportError` for invalid values or missing
+referenced resources. The extraction changes private ownership, not the public
+SVG entry points.
 
 #### 10.1.1 Gauss metadata namespace policy
 
