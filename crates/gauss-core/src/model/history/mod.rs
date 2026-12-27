@@ -21,7 +21,7 @@ mod test_support;
 #[cfg(test)]
 mod tests;
 
-use self::error::ReplayDirection;
+pub(super) use self::error::ReplayDirection;
 pub use self::error::{
     GROUPING_ERROR_GROUP_ALREADY_ACTIVE,
     GROUPING_ERROR_NO_ACTIVE_GROUP,
@@ -194,11 +194,7 @@ impl DocumentUndoHistory {
     /// Returns a structured [`HistoryError`] if any individual command or
     /// inverse application fails.
     pub fn undo(&mut self, doc: &mut Document) -> Result<(), HistoryError> {
-        if self.active_group.is_some() {
-            return Err(HistoryError::UndoWhileGroupActive);
-        }
-        let actions: Vec<_> = self.commands.undo().collect();
-        Self::apply_actions(doc, &actions, ReplayDirection::Undo)
+        self.replay(doc, ReplayDirection::Undo, |_| {})
     }
 
     /// Redo the most recently undone action, mutating the document.
@@ -210,11 +206,32 @@ impl DocumentUndoHistory {
     /// Returns a structured [`HistoryError`] if any individual command or
     /// inverse application fails.
     pub fn redo(&mut self, doc: &mut Document) -> Result<(), HistoryError> {
+        self.replay(doc, ReplayDirection::Redo, |_| {})
+    }
+
+    /// Observe only a batch that has advanced the cursor. Historical branches
+    /// can replay an undo entry even with no currently realized edits.
+    pub(super) fn replay(
+        &mut self,
+        doc: &mut Document,
+        direction: ReplayDirection,
+        before_apply: impl FnOnce(&Document),
+    ) -> Result<(), HistoryError> {
         if self.active_group.is_some() {
-            return Err(HistoryError::RedoWhileGroupActive);
+            return Err(match direction {
+                ReplayDirection::Undo => HistoryError::UndoWhileGroupActive,
+                ReplayDirection::Redo => HistoryError::RedoWhileGroupActive,
+            });
         }
-        let actions: Vec<_> = self.commands.redo().collect();
-        Self::apply_actions(doc, &actions, ReplayDirection::Redo)
+        let actions: Vec<_> = match direction {
+            ReplayDirection::Undo => self.commands.undo(),
+            ReplayDirection::Redo => self.commands.redo(),
+        }
+        .collect();
+        if !actions.is_empty() {
+            before_apply(doc);
+        }
+        Self::apply_actions(doc, &actions, direction)
     }
 
     /// Discard all recorded commands, resetting the history to empty.

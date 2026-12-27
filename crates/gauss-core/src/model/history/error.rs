@@ -52,7 +52,7 @@ pub enum HistoryError {
 
 /// Direction a command is replayed in, selecting the matching error variant.
 #[derive(Clone, Copy)]
-pub(super) enum ReplayDirection {
+pub(in crate::model) enum ReplayDirection {
     /// Build an error for a failed reverse application.
     Undo,
     /// Build an error for a failed forward application.

@@ -3,37 +3,19 @@
 use super::{
     Action,
     EngineState,
-    HistoryError,
     SelItem,
     Selection,
     ToolMode,
     UserError,
+    history::ReplayDirection,
     prepare_command,
 };
 
-/// Consequences of routing one action, including requests for shell-owned state.
-#[derive(Debug)]
-#[must_use]
-pub enum Dispatch {
-    /// No applicable target or no selection change.
-    Unchanged,
-    /// Selection changed without editing the document. Retain the old selection for undo.
-    Selected(Selection),
-    /// A command ran. A replaced selection also requires resetting the select tool.
-    Edited(Option<Selection>),
-    /// Result of replaying document history.
-    Replayed(Result<(), HistoryError>),
-    /// Activate the pen tool.
-    ActivatePen,
-    /// Activate the select tool.
-    ActivateSelect,
-    /// Undo through the independent selection history.
-    UndoSelection,
-    /// Redo through the independent selection history.
-    RedoSelection,
-    /// The requested style or transform operation is unavailable.
-    Unsupported,
-}
+mod observation;
+mod outcome;
+
+use observation::Observation;
+pub use outcome::{Changes, Dispatch, DispatchError, ShellRequest};
 
 impl EngineState {
     /// Route one editor request without requiring a window.
@@ -43,8 +25,8 @@ impl EngineState {
     ///
     /// # Errors
     ///
-    /// Returns the preparation or application error for an invalid edit.
-    /// Document history failures retain their own type in [`Dispatch::Replayed`].
+    /// Returns a typed failure for unsupported actions, invalid edits or history
+    /// failures. Application and replay errors include any surviving changes.
     ///
     /// # Examples
     ///
@@ -59,7 +41,7 @@ impl EngineState {
     ///     "deleting an empty selection should have no effect"
     /// );
     /// ```
-    pub fn dispatch(&mut self, action: Action) -> Result<Dispatch, UserError> {
+    pub fn dispatch(&mut self, action: Action) -> Result<Dispatch, DispatchError> {
         match action {
             Action::SelectAll => {
                 let items = self
@@ -70,12 +52,12 @@ impl EngineState {
                 Ok(self.select(Selection { items }))
             }
             Action::DeselectAll => Ok(self.select(Selection::empty())),
-            Action::ActivatePenTool => Ok(Dispatch::ActivatePen),
-            Action::ActivateSelectTool => Ok(Dispatch::ActivateSelect),
-            Action::SelectionUndo => Ok(Dispatch::UndoSelection),
-            Action::SelectionRedo => Ok(Dispatch::RedoSelection),
-            Action::Undo => Ok(Dispatch::Replayed(self.undo_document())),
-            Action::Redo => Ok(Dispatch::Replayed(self.redo_document())),
+            Action::ActivatePenTool => Ok(Dispatch::Pending(ShellRequest::ActivatePen)),
+            Action::ActivateSelectTool => Ok(Dispatch::Pending(ShellRequest::ActivateSelect)),
+            Action::SelectionUndo => Ok(Dispatch::Pending(ShellRequest::UndoSelection)),
+            Action::SelectionRedo => Ok(Dispatch::Pending(ShellRequest::RedoSelection)),
+            Action::Undo => self.dispatch_replay(ReplayDirection::Undo),
+            Action::Redo => self.dispatch_replay(ReplayDirection::Redo),
             Action::DeleteSelection => self.delete_selection(),
             Action::ToggleSegmentKind => self.edit(action),
             Action::InsertAnchorOnSegment
@@ -90,7 +72,7 @@ impl EngineState {
             | Action::ToggleNoFill
             | Action::SetObjectPosition(_)
             | Action::SetObjectSize(_)
-            | Action::SetObjectRotation(_) => Ok(Dispatch::Unsupported),
+            | Action::SetObjectRotation(_) => Err(DispatchError::Unsupported(action)),
         }
     }
 
@@ -99,12 +81,15 @@ impl EngineState {
         if selection == self.selection {
             Dispatch::Unchanged
         } else {
-            Dispatch::Selected(std::mem::replace(&mut self.selection, selection))
+            Dispatch::Changed(Changes {
+                previous_selection: Some(std::mem::replace(&mut self.selection, selection)),
+                ..Changes::default()
+            })
         }
     }
 
     /// Resolve the contextual delete binding before preparing a command.
-    fn delete_selection(&mut self) -> Result<Dispatch, UserError> {
+    fn delete_selection(&mut self) -> Result<Dispatch, DispatchError> {
         if self.selection.selected_shapes().next().is_some() {
             self.edit(Action::DeleteSelection)
         } else if self
@@ -120,7 +105,7 @@ impl EngineState {
     }
 
     /// Preserve the active path when a manipulation shortcut arrives in draw mode.
-    fn edit_in_manipulate_mode(&mut self, action: Action) -> Result<Dispatch, UserError> {
+    fn edit_in_manipulate_mode(&mut self, action: Action) -> Result<Dispatch, DispatchError> {
         if self.tool_mode == ToolMode::Manipulate {
             self.edit(action)
         } else {
@@ -129,9 +114,24 @@ impl EngineState {
     }
 
     /// Only advance selection once the document history has accepted the edit.
-    fn edit(&mut self, action: Action) -> Result<Dispatch, UserError> {
-        let command = prepare_command(action, self)?;
-        self.apply_document_command(command)?;
+    fn edit(&mut self, action: Action) -> Result<Dispatch, DispatchError> {
+        let command = match prepare_command(action, self) {
+            Ok(command) => command,
+            Err(UserError::EmptySelection) => return Ok(Dispatch::Unchanged),
+            Err(error) => return Err(DispatchError::Preparation(error)),
+        };
+        let before = Observation::capture(&command, &self.document);
+        let result = self.apply_document_command(command);
+        let document = before.changed(&self.document, result.is_ok());
+        if let Err(source) = result {
+            return Err(DispatchError::Application {
+                source,
+                changes: Changes {
+                    document,
+                    ..Changes::default()
+                },
+            });
+        }
         let replacement = match action {
             Action::DeleteSelection | Action::DeleteSelectedAnchors => Some(Selection::empty()),
             Action::InsertAnchorOnSegment => {
@@ -146,9 +146,12 @@ impl EngineState {
             }
             _ => None,
         };
-        Ok(Dispatch::Edited(
-            replacement.map(|next| std::mem::replace(&mut self.selection, next)),
-        ))
+        Ok(Dispatch::Changed(Changes {
+            document,
+            document_history: true,
+            previous_selection: replacement
+                .map(|next| std::mem::replace(&mut self.selection, next)),
+        }))
     }
 }
 
