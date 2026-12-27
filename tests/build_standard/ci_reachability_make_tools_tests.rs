@@ -233,3 +233,47 @@ fn uv_accepts_only_the_interrogate_gate(#[case] command: &[&str], #[case] accept
         assert!(result.is_err(), "unexpected route for {command:?}");
     }
 }
+
+/// Only the exact dependency checker and its pinned test invocation are reviewed.
+#[rstest]
+#[case::extra_checker_script(
+    "uv run scripts/check_core_dependencies.py",
+    "scripts/check_core_dependencies.py",
+    "scripts/check_core_dependencies.py scripts/extra.py"
+)]
+#[case::changed_pin(CORE_TEST_COMMAND, "pytest==9.0.2", "pytest")]
+#[case::extra_test_script(
+    CORE_TEST_COMMAND,
+    "scripts/tests/test_core_dependencies.py",
+    "scripts/tests/test_core_dependencies.py scripts/tests/extra.py"
+)]
+fn core_dependency_routes_reject_drift(
+    #[case] command: &str,
+    #[case] original: &str,
+    #[case] replacement: &str,
+) {
+    let classify = |text: &str| {
+        let words = text
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        classify_production_words(&words, false)
+    };
+    assert_eq!(
+        classify(command),
+        Ok(Route::NonSuite),
+        "the reviewed command must be recognized: {command}"
+    );
+    let changed = command.replace(original, replacement);
+    assert!(
+        classify(&changed).is_err(),
+        "the unreviewed variant must remain a gap: {changed}"
+    );
+}
+
+/// Baseline for checking changes to the dependency gate's Python test route.
+const CORE_TEST_COMMAND: &str = concat!(
+    "uv run --no-project --python 3.13 --with pytest==9.0.2 ",
+    "--with hypothesis==6.151.9 python -m pytest scripts/tests/test_core_dependencies.py ",
+    "-c /dev/null --rootdir=. -p no:cacheprovider"
+);

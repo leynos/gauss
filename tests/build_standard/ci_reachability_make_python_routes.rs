@@ -1,11 +1,11 @@
-//! Checks the exact UV pytest routes.
+//! Checks the exact UV commands used by CI.
 //!
 //! `ci_reachability_make_tools` classifies every tool invocation in the
-//! Makefile and CI workflows. This module recognises the repository-pinned
+//! Makefile and CI workflows. This module recognizes the repository-pinned
 //! `uv run ... pytest` routes used by the spelling-exceptions, integration-test
-//! inventory, and release publish-intent targets, and rejects unfamiliar
-//! versions, modules, or script sets as gaps. It is a sibling of the other
-//! `ci_reachability_make_*` readers and shares their `Route` and `exact_words`
+//! inventory, core dependency and release publish-intent targets. It rejects
+//! unfamiliar versions, modules, or script sets as gaps. It shares the other
+//! `ci_reachability_make_*` readers’ `Route` and `exact_words`
 //! helpers.
 
 use super::{Route, exact_words};
@@ -65,12 +65,12 @@ fn whitaker_route_gap(arguments: &[String]) -> Option<&'static str> {
     None
 }
 
-/// Recognizes the direct integration inventory checker.
+/// Recognizes the two direct checkers without accepting extra scripts.
 fn is_checker(arguments: &[String]) -> bool {
     exact_words(
         arguments,
         &["run", "scripts/check_integration_test_inventory.py"],
-    )
+    ) || exact_words(arguments, &["run", "scripts/check_core_dependencies.py"])
 }
 
 /// Recognizes only the repository-pinned pytest routes and their complete selectors.
@@ -111,6 +111,7 @@ const REVIEWED_PYTEST_SCRIPTS: &[&[&str]] = &[
         "scripts/tests/test_integration_test_inventory_cli.py",
     ],
     &["scripts/tests/test_release_publish_intent.py"],
+    &["scripts/tests/test_core_dependencies.py"],
 ];
 
 /// Matches a pytest route built from the shared prefix, a reviewed script set,
