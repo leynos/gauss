@@ -95,9 +95,8 @@ fn remove_anchor_from_path(path: &mut PathGeom, idx: usize) {
     }
 }
 
-/// Replace the shape currently at the recorded document index.
-/// An out-of-range index returns `InvalidOperation`; the old shape's identity
-/// is not checked, so a saved index addresses its current occupant after reordering.
+/// Apply a replacement only to the snapshot captured during preparation.
+/// A rename at the same index would otherwise be lost on the next insertion.
 fn apply_shape_replacement(
     doc: &mut Document,
     replacement: &ShapeReplacement,
@@ -109,6 +108,12 @@ fn apply_shape_replacement(
             replacement.shape_index, shapes_len
         ))
     })?;
+    if *shape != replacement.old_shape {
+        return Err(UserError::InvalidOperation(format!(
+            "stale shape replacement at index {}",
+            replacement.shape_index
+        )));
+    }
     *shape = replacement.new_shape.clone();
     Ok(())
 }

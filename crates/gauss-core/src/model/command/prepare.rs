@@ -24,7 +24,8 @@ const DISPATCHER_BUG_MSG: &str = concat!(
 ///
 /// This function bridges user intent (Action) to concrete command (Command).
 /// It captures required context from the unified engine state at the moment
-/// the action is invoked.
+/// the action is invoked. Apply the result before changing the document,
+/// or prepare a fresh command against the updated state.
 ///
 /// # Parameters
 ///

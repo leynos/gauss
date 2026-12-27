@@ -144,3 +144,46 @@ fn close_path_replaces_shape_and_undoes() -> Result<(), CommandEditingTestError>
 
     Ok(())
 }
+
+#[rstest::rstest]
+#[case::reordered(true)]
+#[case::edited(false)]
+fn stale_segment_insertion_preserves_current_shapes(#[case] reorder: bool) {
+    let doc = doc_with_shapes(vec![
+        shape_with_handles(shape_id(1)),
+        shape_with_handles(shape_id(2)),
+    ]);
+    let mut state = EngineState::with_document(doc);
+    state.selection.items = vec![SelItem::Segment {
+        shape: shape_id(1),
+        seg: 0,
+    }];
+    let command =
+        assert_insert_anchor_on_segment_command(&state).expect("prepare segment insertion");
+    if reorder {
+        assert!(
+            state.document.reorder(0, 1),
+            "move the selected shape before application"
+        );
+    } else {
+        state.document.shape_at_mut(0).expect("selected shape").name = Some("edited".into());
+    }
+    let before = state.document.clone();
+    let result = state.apply_document_command(command);
+    assert_eq!(
+        state.document, before,
+        "stale insertion overwrote the current occupant"
+    );
+    assert!(
+        matches!(
+            result,
+            Err(gauss_core::model::UserError::InvalidOperation(_))
+        ),
+        "expected a stale snapshot error, got {result:?}"
+    );
+    assert_eq!(
+        state.document_history_len(),
+        0,
+        "rejected insertions must not enter history"
+    );
+}

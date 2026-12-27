@@ -225,18 +225,27 @@ pub(super) fn apply_reorder(
     operations: &[ReorderOp],
     command_name: &'static str,
 ) -> Result<CommandInverse, UserError> {
-    for op in operations {
-        if !is_valid_reorder_op(op, doc) {
-            return Err(UserError::InvalidOperation(format!(
+    for (index, op) in operations.iter().enumerate() {
+        let error = if !is_valid_reorder_op(op, doc) {
+            UserError::InvalidOperation(format!(
                 "invalid reorder: from {} to {} (doc len = {})",
                 op.from_index,
                 op.to_index,
                 doc.len()
-            )));
+            ))
+        } else if try_move_shape(doc, op) {
+            continue;
+        } else {
+            UserError::ShapeNotFound(op.shape_id)
+        };
+
+        // Moves preserve length. Unwinding in reverse restores each successful
+        // move's post-state, so both indices are still valid at every step.
+        for prior in operations.iter().take(index).rev() {
+            let restored = doc.reorder(prior.to_index, prior.from_index);
+            debug_assert!(restored, "validated reorder indices must remain in bounds");
         }
-        if !try_move_shape(doc, op) {
-            return Err(UserError::ShapeNotFound(op.shape_id));
-        }
+        return Err(error);
     }
 
     // Create inverse with swapped from/to

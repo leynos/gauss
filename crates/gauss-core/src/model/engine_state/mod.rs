@@ -172,7 +172,9 @@ impl EngineState {
     /// # Errors
     ///
     /// Returns a [`UserError`] if the command cannot be applied to the
-    /// current document state.
+    /// current document state. Errors leave the history unchanged. A failed
+    /// shape replacement or reorder also preserves the document, so a
+    /// pending redo still applies to the same state.
     pub fn apply_document_command(&mut self, command: Command) -> Result<(), UserError> {
         let inverse = command.apply(&mut self.document)?;
         self.document_history.record(command, inverse);
