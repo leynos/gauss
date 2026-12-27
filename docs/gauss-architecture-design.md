@@ -328,9 +328,20 @@ different ownership and lifecycle requirements. This split was driven by
 spike. `document_history` stays private and is mutated via explicit
 `EngineState` methods to keep the engine/view ownership boundary clear.
 
-**Relationship to prepare_command():** The command system's `prepare_command()`
-function takes `&EngineState` rather than individual state pieces, providing a
-unified entry point for action dispatch.
+**Model action dispatch.** GPUI bindings, toolbar history controls and
+AccessKit requests submit model actions to `EngineState::dispatch` in
+`gauss-core`. Native window operations remain in the shell. Only document edits
+reach `prepare_command`. The dispatcher applies the prepared command through
+`EngineState::apply_document_command` so headless callers share the same
+document history. Editor actions bypass command preparation.
+
+`DeleteSelection` prefers whole shapes, then anchors in manipulate mode.
+Without a target it leaves history untouched. An insertion selects the new
+anchor using the same first segment as command preparation. Both operations
+replace the selection only after a successful edit. The returned `Dispatch`
+carries the previous selection so the shell can record its independent history
+and reset the select tool. The shell still executes tool activation and
+selection replay requests until those transitions move into the core.
 
 ### 5.5 Resource and style stores (implemented 2026-02)
 

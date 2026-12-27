@@ -26,8 +26,7 @@
 //!
 //! // In view render:
 //! div().on_action(cx.listener(|shell, _: &GpuiUndo, _, cx| {
-//!     shell.undo_document();
-//!     cx.notify();
+//!     shell.execute_model_action(Action::Undo, cx);
 //! }))
 //! ```
 

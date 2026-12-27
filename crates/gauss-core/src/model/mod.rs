@@ -11,6 +11,7 @@ pub mod action;
 mod action_impl;
 pub(crate) mod colour;
 pub mod command;
+mod dispatch;
 pub mod document;
 pub mod engine_state;
 pub(crate) mod geometry;
@@ -53,6 +54,7 @@ pub use command::{
     UserError,
     prepare_command,
 };
+pub use dispatch::Dispatch;
 pub use document::Document;
 pub use engine_state::EngineState;
 pub(crate) use geometry::{CubicSegment, cubic_point};

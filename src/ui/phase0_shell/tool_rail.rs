@@ -169,7 +169,7 @@ fn tool_select_button(
             tooltip,
             state_fn: |shell: &Phase0Shell| select_button_state(shell.state.tool_mode),
             on_click: |shell: &mut Phase0Shell| {
-                let _ = shell.activate_select_tool();
+                shell.apply_model_action(crate::model::Action::ActivateSelectTool);
             },
         },
     )

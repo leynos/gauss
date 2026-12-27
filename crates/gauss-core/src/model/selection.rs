@@ -81,6 +81,14 @@ impl Selection {
             _ => None,
         })
     }
+
+    /// Command preparation and post-edit selection must target the same segment.
+    pub(super) fn first_segment(&self) -> Option<(ShapeId, usize)> {
+        self.items.iter().find_map(|item| match item {
+            SelItem::Segment { shape, seg } => Some((*shape, *seg)),
+            _ => None,
+        })
+    }
 }
 
 impl Default for Selection {
