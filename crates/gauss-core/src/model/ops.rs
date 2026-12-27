@@ -267,11 +267,7 @@ fn apply_move_shape(doc: &mut Document, shape: ShapeId, delta: Vec2) {
 
 /// Translate an anchor and each present handle by the same delta.
 /// A position `(1, 2)` becomes `(3, 2)` for delta `(2, 0)`.
-#[expect(
-    clippy::missing_const_for_fn,
-    reason = "anchor mutation is runtime-only and clearer as a non-const helper"
-)]
-fn translate_anchor(anchor: &mut crate::model::Anchor, delta: Vec2) {
+const fn translate_anchor(anchor: &mut crate::model::Anchor, delta: Vec2) {
     anchor.pos = anchor.pos.add(delta);
 
     if let Some(handle) = anchor.handle_in {

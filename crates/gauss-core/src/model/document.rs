@@ -32,12 +32,8 @@ impl Document {
     }
 
     /// Return the number of shapes in the document.
-    #[expect(
-        clippy::missing_const_for_fn,
-        reason = "Vec::len() is not const in stable Rust"
-    )]
     #[must_use]
-    pub fn len(&self) -> usize { self.shapes.len() }
+    pub const fn len(&self) -> usize { self.shapes.len() }
 
     /// Allocate a new stable shape identifier.
     pub fn allocate_shape_id(&mut self) -> ShapeId {
@@ -50,12 +46,8 @@ impl Document {
     }
 
     /// Return whether the document contains no shapes.
-    #[expect(
-        clippy::missing_const_for_fn,
-        reason = "Vec::is_empty() is not const in stable Rust"
-    )]
     #[must_use]
-    pub fn is_empty(&self) -> bool { self.shapes.is_empty() }
+    pub const fn is_empty(&self) -> bool { self.shapes.is_empty() }
 
     /// Return an iterator over shapes in draw order.
     pub fn iter_in_draw_order(&self) -> std::slice::Iter<'_, Shape> { self.shapes.iter() }
