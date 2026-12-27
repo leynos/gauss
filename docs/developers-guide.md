@@ -475,6 +475,22 @@ unused-helper checks effective and avoids adding the complete shell support
 surface to every GPUI integration test. Each stateful scenario must accept the
 cleanup fixture and remain `#[serial]`.
 
+### Editor dependency boundary
+
+Run `make check-core-dependencies` from the workspace root. Continuous
+integration and `make all` run the same check. It exercises offline fixtures,
+then asks `cargo tree` for the locked normal and build dependencies of
+`gauss-core` with all features and all target platforms enabled. This checks
+optional and platform-specific paths without compiling them. Development-only
+edges are excluded.
+
+The editor core must remain independent of the shell (`gauss`), `gauss-svg`,
+GPUI, AccessKit and RustPython. The checker uses resolved package names,
+including hyphenated and underscored members of the three technology families.
+For a path such as `gauss-core -> bridge -> gpui`, move the technology-specific
+work to an adapter and keep the contract in the core. The check covers crate
+dependencies only. It cannot detect an editing bypass within a crate.
+
 ### Integration-test inventory validation
 
 The authoritative integration-test inventory comes from the root `gauss`

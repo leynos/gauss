@@ -54,6 +54,8 @@ jobs:
           globs: '**/*.md'
       - name: Spelling
         run: make spelling
+      - name: Check editor dependencies
+        run: make check-core-dependencies
       - name: Workflow contracts
         run: make workflow-contracts
       - name: Enforce Python docstring coverage

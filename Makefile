@@ -82,7 +82,7 @@ STANDARD_RUSTFLAGS := $(if $(filter Linux,$(BUILD_HOST_OS)),-Clink-arg=-fuse-ld=
 build: target/debug/$(TARGET) ## Build debug binary
 release: target/release/$(TARGET) ## Build release binary
 
-all: check-fmt lint test spelling workflow-contracts ## Perform a comprehensive check of code
+all: check-fmt check-core-dependencies lint test spelling workflow-contracts ## Perform a comprehensive check of code
 
 clean: ## Remove build artifacts
 	$(CARGO) clean
@@ -178,6 +178,15 @@ check-fmt: ## Verify formatting
 
 markdownlint: spelling check-integration-test-inventory ## Lint Markdown files and enforce repository spelling
 	$(MDLINT) '**/*.md'
+
+.PHONY: check-core-dependencies
+check-core-dependencies: ## Reject adapter dependencies in the editor core
+	@PYTHONPATH=scripts HYPOTHESIS_STORAGE_DIRECTORY=/tmp/gauss-hypothesis \
+		$(UV_ENV) $(UV) run --no-project --python 3.13 \
+		--with pytest==9.0.2 --with hypothesis==6.151.9 \
+		python -m pytest scripts/tests/test_core_dependencies.py \
+		-c /dev/null --rootdir=. -p no:cacheprovider
+	@$(UV_ENV) $(UV) run scripts/check_core_dependencies.py
 
 check-integration-test-inventory: integration-test-inventory-test ## Verify documented integration-test counts against Cargo metadata
 	@$(UV_ENV) $(UV) run scripts/check_integration_test_inventory.py
