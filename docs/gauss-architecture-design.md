@@ -1142,7 +1142,7 @@ ______________________________________________________________________
 
 ### 10.1 Canonical format: SVG (+ optional Gauss metadata)
 
-The core action payload constructors own numeric admission. Path tokens,
+The core action payload constructors own numeric admission. Path coordinates,
 gradient endpoints, centres and focal points use `finite_scalar`, which also
 normalizes signed zero for bitwise hashing. Size components, radial radii and
 `StrokeWidth` reuse `non_negative_length`. SVG stroke attributes use
@@ -1208,86 +1208,64 @@ This policy is documented in `docs/adrs/adr-0005-gauss-metadata-namespace.md`.
 
 #### 10.1.2 SVG Path Parsing Architecture
 
-The following diagram illustrates the structure of the SVG path data parser,
-showing how raw path strings are tokenized and transformed into the internal
-`PathGeom` representation used by the document model.
+Both import entry points reach the same private `path_data` module through
+`parse_shape_from_tag`. Its scanner borrows the remaining path text. Every
+successful step consumes an explicit command letter and zero, two or six
+decimal operands. Each number passes through `finite_scalar`. Malformed or
+unsupported syntax returns `InvalidPathData`. The scanner keeps no token vector
+or numeric string buffer.
 
 ```mermaid
-classDiagram
-    class PathGeom {
-        +Vec~Anchor~ anchors
-        +Vec~SegmentKind~ segments
-        +bool closed
-        +SegmentKind closing_segment
-    }
-
-    class Anchor {
-        +Vec2 pos
-        +Option~Vec2~ handle_in
-        +Option~Vec2~ handle_out
-        +new(pos Vec2) Anchor
-    }
-
-    class Vec2 {
-        +f32 x
-        +f32 y
-        +new(x f32, y f32) Vec2
-    }
-
-    class SegmentKind {
-        <<enum>>
-        Line
-        Cubic
-    }
-
-    class SvgImportError {
-        <<enum>>
-        InvalidPathData
-        UnsupportedPathCommand
-    }
-
-    class parse_path_data {
-        +parse_path_data(d &str) Result~PathGeom, SvgImportError~
-    }
-
-    class helpers {
-        +next_vec2(it Iterator~PathToken~) Result~Vec2, SvgImportError~
-        +parse_move_command(it Iterator~PathToken~, geom PathGeom) Result~(), SvgImportError~
-        +parse_line_command(it Iterator~PathToken~, geom PathGeom) Result~SegmentKind, SvgImportError~
-        +parse_cubic_command(it Iterator~PathToken~, geom PathGeom) Result~SegmentKind, SvgImportError~
-        +close_path(geom PathGeom, last_segment Option~SegmentKind~) void
-    }
-
-    class PathToken {
-        <<enum>>
-        Command(char)
-        Number(f32)
-    }
-
-    PathGeom "*" o-- "*" Anchor : contains
-    PathGeom "*" o-- "*" SegmentKind : uses
-    Anchor "1" o-- "1" Vec2 : pos
-    Anchor "0..1" o-- "1" Vec2 : handle_in
-    Anchor "0..1" o-- "1" Vec2 : handle_out
-
-    parse_path_data ..> PathGeom : constructs
-    parse_path_data ..> SvgImportError : returns
-    parse_path_data ..> PathToken : consumes
-    parse_path_data ..> helpers : calls
-
-    helpers ..> PathGeom : mutates
-    helpers ..> Anchor : creates
-    helpers ..> SegmentKind : returns
-    helpers ..> Vec2 : creates
-    helpers ..> SvgImportError : returns
-    helpers ..> PathToken : consumes
+flowchart LR
+    A[Path data] --> B[Consume command and operands]
+    B --> C[Check predecessor]
+    C --> D[Reserve retained items]
+    D --> E[Update geometry]
+    E -->|More input| B
+    E -->|End| F[Return PathGeom]
+    B -->|Invalid| G[Discard path]
+    C -->|Invalid| G
+    D -->|Refused| G
 ```
 
-*Figure 10.1: Class diagram showing the SVG path parsing pipeline. The
-`parse_path_data` function consumes a tokenized path string and constructs a
-`PathGeom` using command-specific helper functions. Each helper extracts
-coordinates via `next_vec2` and builds the appropriate anchor and segment
-structures.*
+*Figure 10.1. A path is published only after the final command succeeds.*
+
+The importer owns admission through the `parse_path_data_with` callback. The
+default caller admits all items. A document budget can reserve one anchor for
+`M` and two items for `L` or `C` (an anchor and a segment). Handles are inline
+anchor fields. Closure changes flags and retains the last segment kind,
+defaulting to a line. No new item is charged for `Z`. Every check precedes the
+first geometry write, including the outgoing handle on the previous anchor. An
+error aborts the whole import.
+
+A streaming `svgtypes` adapter would need a second grammar check because its
+iterator expands implicit commands and accepts exponents. The local scanner
+preserves explicit commands and converts decimal text directly to `f32`. The
+parser remains private to SVG import. Expansion to other SVG shapes belongs to
+roadmap 1.7.1.
+
+The [#362 qualification](https://github.com/leynos/gauss/issues/362) compared
+release builds on Linux x86-64. Each scanner decoded `M0 0`, repeated
+`L10 5C1 2 3 4 5 6` pairs and a final `Z`. The harness consumed each decoded
+command through `black_box`, excluding XML, geometry storage and build time.
+Median throughput over five warm samples was as follows.
+
+| Repetitions | Bytes     | Parses per sample | Local MiB/s | `svgtypes` 0.15.3 MiB/s |
+| ----------- | --------- | ----------------- | ----------- | ----------------------- |
+| 8           | 141       | 50,000            | 110.8       | 113.2                   |
+| 65,536      | 1,114,117 | 8                 | 131.4       | 119.1                   |
+
+Valgrind recorded zero additional heap allocations or bytes for five parses
+over a zero-parse control at both sizes. Peak retained scanner state is one
+cursor and one decoded command (16 and 28 bytes locally). The dependency uses a
+32-byte iterator and yields a 56-byte segment before conversion. These sizes
+exclude call frames and decimal conversion internals. Compiled symbol sizes
+were 747 bytes for the local loop plus 745 for number parsing, and 1,029 bytes
+for the alternative adapter plus 4,245 for its dependency's `next_impl`. These
+measurements exclude shared helpers. Both adapters mapped relative commands and
+truncated cubics to `InvalidPathData`. The alternative also accepted `M1.2.3`
+and rejected `M0,,0`. The grammar differences decide the choice, given the
+mixed timing results.
 
 #### 10.1.3 Metadata payload round-trip
 

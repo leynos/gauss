@@ -190,6 +190,20 @@ are performed, then B is undone, and C is performed, undoing C will redo B in
 the historical sequence rather than discarding it. This means work is never
 lost through undo/redo branching.
 
+## SVG path import
+
+Gauss reads one contour per path. Use an absolute `M` followed by explicit `L`,
+`C` or `Z` commands. A sign can separate coordinates, as in `L10+5`. Commas and
+ASCII whitespace may repeat. Empty path data remains valid. Relative commands,
+omitted command letters and exponents remain unsupported.
+
+Older imports could accept several moves or a leading line or close command and
+produce inconsistent geometry. Split repeated moves into separate `<path>`
+elements and supply a starting move before drawing or closing. Gauss exports a
+single starting move for each non-empty path, so existing native path syntax
+needs no conversion. Closing uses the latest segment kind, defaulting to a
+line. Repeated closes remain valid.
+
 ## SVG Resource Definitions
 
 SVG import accepts negative coordinates and zero lengths. Negative stroke
