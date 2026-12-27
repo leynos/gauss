@@ -1166,15 +1166,25 @@ export mode requests them. The paint child returns no export error: checked
 entry points validate references first, and unchecked serialization renders a
 missing gradient or pattern reference as `none`.
 
-`svg::import` keeps orchestration in `import/mod.rs`.
-`import_svg_with_resources` checks the namespace policy, asks the private
-`resource_tags` module to build the resource store, then parses shape paths
-against those resources. `resource_tags/mod.rs` retains resource traversal and
-gradient, pattern and symbol construction. Its private `resource_tags::paint`
-child interprets paint attributes, gradient stops and numeric attribute values,
-resolves known resource references and returns `SvgImportError` for invalid
-values or missing referenced resources. The extraction changes private
-ownership, not the public SVG entry points.
+`svg::import` keeps orchestration in `import/mod.rs`. Both public import
+functions and the GPUI file adapter converge on `import_svg_with_resources`.
+Its private `metadata::parse_validated` parses one XML document and checks
+namespace policy. Resource and paint readers borrow nodes from that document.
+Original child ranges preserve resource bodies and distinguish absent metadata
+from an empty block. The ordered `drawable::paths` iterator excludes paths
+under definitions, patterns and symbols. Geometry and Gauss attributes come
+from the same surviving node. The standalone proof
+`kani crates/gauss-svg/proofs/drawable.rs` checks four arbitrary descriptors
+for order and identity, trusting XML parsing and ancestor classification.
+Generated import tests exercise that boundary.
+
+The importer resolves shape paint against previously collected resources.
+`resource_tags/mod.rs` retains resource traversal and gradient, pattern and
+symbol construction. Its private `resource_tags::paint` child interprets paint
+attributes, gradient stops and numeric attribute values, resolves known
+resource references and returns `SvgImportError` for invalid values or missing
+referenced resources. The extraction changes private ownership, not the public
+SVG entry points.
 
 #### 10.1.1 Gauss metadata namespace policy
 

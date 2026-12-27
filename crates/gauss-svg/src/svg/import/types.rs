@@ -28,4 +28,3 @@ macro_rules! string_wrapper {
 
 string_wrapper!(TagName);
 string_wrapper!(AttributeName);
-string_wrapper!(SvgContent);
