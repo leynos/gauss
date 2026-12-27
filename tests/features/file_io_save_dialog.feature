@@ -57,3 +57,12 @@ Feature: Save and export SVG file dialogs
     And the save error reports the missing pattern resource
     And no SVG file is written
     And the temporary SVG is cleaned up
+
+  Scenario: Native save refuses excess metadata before writing
+    Given a shell with oversized metadata for native save
+    When the configured export action is requested
+    And a temporary save path is selected
+    Then no save path is recorded
+    And the save error reports excess source bytes
+    And no SVG file is written
+    And the temporary SVG is cleaned up

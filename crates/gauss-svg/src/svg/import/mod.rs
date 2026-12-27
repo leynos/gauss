@@ -36,6 +36,8 @@ pub struct ImportedSvg {
 /// Errors returned by [`import_svg`] and [`import_svg_with_resources`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SvgImportError {
+    /// Source bytes exceeded the inclusive native document limit.
+    SourceTooLarge,
     /// The input did not contain valid UTF-8 XML-like data we can parse.
     MalformedSvg,
     /// A `<path>` element was missing its required `d` attribute.
@@ -63,6 +65,11 @@ pub enum SvgImportError {
 impl fmt::Display for SvgImportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::SourceTooLarge => write!(
+                f,
+                "SVG source exceeds {} bytes",
+                super::source::MAX_SOURCE_BYTES
+            ),
             Self::MalformedSvg => write!(f, "malformed SVG"),
             Self::MissingPathData => write!(f, "missing path data attribute"),
             Self::UnsupportedPathCommand(cmd) => write!(f, "unsupported path command: {cmd}"),
@@ -107,6 +114,7 @@ pub fn import_svg(svg: &str) -> Result<Document, SvgImportError> {
 /// Returns an [`SvgImportError`] for malformed SVG, unsupported commands, or
 /// invalid references to resources.
 pub fn import_svg_with_resources(svg: &str) -> Result<ImportedSvg, SvgImportError> {
+    super::source::check_source_size(svg.len())?;
     // Namespace policy currently runs as an XML preflight check. If import
     // profiling shows the duplicate parse as hot, fold this into a single
     // shared XML parse path.

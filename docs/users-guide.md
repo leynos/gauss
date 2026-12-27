@@ -190,6 +190,15 @@ are performed, then B is undone, and C is performed, undoing C will redo B in
 the historical sequence rather than discarding it. This means work is never
 lost through undo/redo branching.
 
+## SVG file size
+
+Open and native Save accept up to 8 mebibytes (8,388,608 bytes) of UTF-8 SVG,
+including markup, resources, whitespace, and metadata. A larger file leaves the
+current drawing and its history intact. An oversized native save leaves the
+destination untouched. Reduce the file size before opening it, or simplify the
+drawing before saving again. Web-ready export omits editor metadata and does
+not guarantee that the result will reopen in Gauss.
+
 ## SVG Resource Definitions
 
 Gauss now preserves shared SVG resource definitions in `<defs>` when opening

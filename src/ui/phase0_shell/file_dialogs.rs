@@ -193,7 +193,12 @@ async fn apply_save_path(
             ),
         }
         .map_err(|err| err.to_string())
-        .and_then(|svg| super::super::phase0_support::write_svg_to_path(&path, &svg))
+        .and_then(|svg| {
+            if intent == SaveIntent::PreserveMetadata {
+                crate::svg::source::check_source_size(svg.len()).map_err(|err| err.to_string())?;
+            }
+            super::super::phase0_support::write_svg_to_path(&path, &svg)
+        })
     }) else {
         return;
     };

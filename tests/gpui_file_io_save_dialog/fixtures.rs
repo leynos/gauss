@@ -102,3 +102,15 @@ dangling_given!(
     ExportAction::WebReady,
     setup_dangling_pattern
 );
+
+#[given("a shell with oversized metadata for native save")]
+fn excess_metadata(
+    #[from(rstest_bdd_harness_context)] cx: &mut TestAppContext,
+) -> Result<(), TestSupportError> {
+    prepare_shell(cx, ExportAction::Save, |shell| {
+        let content = "x".repeat(gauss::svg::source::MAX_SOURCE_BYTES);
+        shell.set_gauss_metadata_block_for_tests(Some(format!(
+            "<gauss:test>{content}</gauss:test>"
+        )));
+    })
+}
