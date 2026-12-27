@@ -54,7 +54,7 @@ pub use command::{
     UserError,
     prepare_command,
 };
-pub use dispatch::Dispatch;
+pub use dispatch::{Changes, Dispatch, DispatchError, ShellRequest};
 pub use document::Document;
 pub use engine_state::EngineState;
 pub(crate) use geometry::{CubicSegment, cubic_point};

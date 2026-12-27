@@ -338,10 +338,32 @@ document history. Editor actions bypass command preparation.
 `DeleteSelection` prefers whole shapes, then anchors in manipulate mode.
 Without a target it leaves history untouched. An insertion selects the new
 anchor using the same first segment as command preparation. Both operations
-replace the selection only after a successful edit. The returned `Dispatch`
-carries the previous selection so the shell can record its independent history
-and reset the select tool. The shell still executes tool activation and
-selection replay requests until those transitions move into the core.
+replace the selection only after a successful edit.
+
+`Dispatch::Changed` reports ordered document content, document history and the
+previous selection independently. A selection transition gives the shell the
+snapshot it needs for independent undo. After an edit replaces the selection
+the shell also resets the select tool. `Dispatch::Unchanged` covers empty
+targets, repeated selections and exhausted history. Tool activation and
+selection replay return `Dispatch::Pending` until the shell executes the
+request. No current model action changes the viewport. The adapter owns
+notification, localization and presentation of errors.
+
+`DispatchError` distinguishes unsupported actions, preparation failures,
+application failures and history failures. The last two include surviving
+changes. A failed forward command does not record an inverse. Its effects on
+the document depend on the command. The dispatcher checks target counts, shape
+order or anchor counts for multi-step edits. Segment changes validate all
+targets first and insertion makes one replacement. These observations belong to
+dispatch and apply only to freshly prepared model actions.
+
+Document history reports when a non-empty replay batch advances the cursor,
+before applying the batch. An open group blocks replay before that point. Any
+member of a replay batch may affect arbitrary geometry, even after an earlier
+member fails. For dispatched replay only, the editor compares an ordered shape
+snapshot with the final document. This costs a copy of the drawing per
+non-empty batch. It distinguishes a cursor-only change from a partial edit
+without imposing a rollback policy on the command layer.
 
 ### 5.5 Resource and style stores (implemented 2026-02)
 

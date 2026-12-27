@@ -21,7 +21,7 @@ use super::{
     window_controls,
 };
 use crate::{
-    model::{Action as GaussAction, Dispatch, SelectToolState},
+    model::{Action as GaussAction, Dispatch, DispatchError, SelectToolState, ShellRequest},
     ui::action_bridge::{
         GpuiActivatePenTool,
         GpuiActivateSelectTool,
@@ -71,34 +71,43 @@ impl Phase0Shell {
 
     /// Return whether the adapter should refresh after consuming the core result.
     pub(super) fn apply_model_action(&mut self, action: GaussAction) -> bool {
-        let outcome = match self.state.dispatch(action) {
-            Ok(outcome) => outcome,
-            Err(error) => {
-                log::error!("model action {action:?} failed: {error}");
-                return false;
-            }
-        };
-        match outcome {
-            Dispatch::Unchanged => return false,
-            Dispatch::Selected(previous) => {
-                self.record_selection_change(previous, self.state.selection.clone());
-            }
-            Dispatch::Edited(previous) => {
-                self.last_history_error = None;
-                self.last_history_error_typed = None;
-                if let Some(selection) = previous {
-                    self.record_selection_change(selection, self.state.selection.clone());
+        match self.state.dispatch(action) {
+            Ok(Dispatch::Unchanged) => return false,
+            Ok(Dispatch::Pending(request)) => return self.complete_request(request),
+            Ok(Dispatch::Changed(changes)) => {
+                if changes.document_history {
+                    self.handle_history_result(Ok(()));
+                }
+                if changes.document_history && changes.previous_selection.is_some() {
                     self.select_tool_state = SelectToolState::Idle;
                 }
+                if let Some(previous) = changes.previous_selection {
+                    self.record_selection_change(previous, self.state.selection.clone());
+                }
             }
-            Dispatch::Replayed(result) => self.handle_history_result(result),
-            Dispatch::ActivatePen => {
+            Err(DispatchError::History { source, .. }) => self.handle_history_result(Err(source)),
+            Err(error @ DispatchError::Unsupported(_)) => self.report_error(error.to_string()),
+            Err(DispatchError::Application { source, changes }) => {
+                log::error!("model action {action:?} failed: {source}");
+                return changes.document;
+            }
+            Err(DispatchError::Preparation(source)) => {
+                log::error!("model action {action:?} rejected: {source}");
+                return false;
+            }
+        }
+        true
+    }
+
+    /// The shell owns tool transitions and selection replay until their migration.
+    fn complete_request(&mut self, request: ShellRequest) -> bool {
+        match request {
+            ShellRequest::ActivatePen => {
                 return self.tool_changed(|shell| shell.activate_draw_tool(None));
             }
-            Dispatch::ActivateSelect => return self.tool_changed(Self::activate_select_tool),
-            Dispatch::UndoSelection => self.undo_selection(),
-            Dispatch::RedoSelection => self.redo_selection(),
-            Dispatch::Unsupported => self.report_error(format!("unsupported action: {action:?}")),
+            ShellRequest::ActivateSelect => return self.tool_changed(Self::activate_select_tool),
+            ShellRequest::UndoSelection => self.undo_selection(),
+            ShellRequest::RedoSelection => self.redo_selection(),
         }
         true
     }

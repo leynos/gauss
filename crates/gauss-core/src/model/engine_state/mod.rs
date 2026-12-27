@@ -42,6 +42,7 @@ use crate::model::{
     UserError,
     Viewport,
 };
+mod replay;
 #[cfg(feature = "test-support")]
 mod test_history;
 
