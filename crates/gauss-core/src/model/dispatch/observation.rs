@@ -11,17 +11,19 @@ pub(super) enum Observation {
     Order(Vec<(usize, ShapeId)>),
     /// Deletion can shorten a path or remove the shape altogether.
     Anchors(usize, Vec<(usize, usize)>),
-    /// Segment toggles validate all targets first. Insertion replaces one shape.
+    /// Single-target writes and moves validate their targets before changing geometry.
     Atomic,
     /// Unclassified command variants require a full comparison if routed in future.
     Other(Vec<crate::model::Shape>),
 }
 
 impl Observation {
-    /// Observe only commands produced by model action preparation.
+    /// Observe freshly prepared model actions and tool commands.
     pub(super) fn capture(command: &Command, document: &Document) -> Self {
         match command {
-            Command::DeleteShapes { .. } => Self::Count(document.len()),
+            Command::DeleteShapes { .. } | Command::InsertShape { .. } => {
+                Self::Count(document.len())
+            }
             Command::Reorder { operations } => Self::Order(
                 operations
                     .iter()
@@ -35,7 +37,13 @@ impl Observation {
                     .map(|deletion| (deletion.shape_index, deletion.old_shape.path.anchors.len()))
                     .collect(),
             ),
-            Command::SetSegmentKind { .. } | Command::InsertAnchorOnSegment { .. } => Self::Atomic,
+            Command::SetSegmentKind { .. }
+            | Command::InsertAnchorOnSegment { .. }
+            | Command::InsertAnchor { .. }
+            | Command::ClosePath { .. }
+            | Command::MoveShapes { .. }
+            | Command::MoveAnchor { .. }
+            | Command::MoveHandle { .. } => Self::Atomic,
             _ => Self::Other(document.iter_in_draw_order().as_slice().to_vec()),
         }
     }

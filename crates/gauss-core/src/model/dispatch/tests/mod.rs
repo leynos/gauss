@@ -2,6 +2,7 @@
 
 use rstest::{fixture, rstest};
 
+mod interaction;
 mod replay;
 use super::{
     Action,
@@ -9,8 +10,8 @@ use super::{
     Dispatch,
     DispatchError,
     EngineState,
+    InteractionChanges,
     SelItem,
-    ShellRequest,
     ToolMode,
     UserError,
 };
@@ -59,7 +60,7 @@ fn contextual_delete_is_undoable(
         .expect("fixture contains a square");
     let result = state.dispatch(Action::DeleteSelection);
     assert!(
-        matches!(result, Ok(Dispatch::Changed(Changes { document: true, document_history: true, previous_selection: Some(ref old) })) if old == &previous),
+        matches!(result, Ok(Dispatch::Changed(Changes { document: true, document_history: true, previous_selection: Some(ref old), .. })) if old == &previous),
         "delete should return the previous selection, got {result:?}"
     );
     assert!(
@@ -81,7 +82,8 @@ fn contextual_delete_is_undoable(
             Ok(Dispatch::Changed(Changes {
                 document: true,
                 document_history: true,
-                previous_selection: None
+                previous_selection: None,
+                ..
             }))
         ),
         "undo should replay the document edit"
@@ -120,28 +122,6 @@ fn empty_delete_preserves_the_document_and_history(square: (EngineState, ShapeId
 }
 
 #[rstest]
-#[case::pen(Action::ActivatePenTool, ShellRequest::ActivatePen)]
-#[case::manipulate(Action::ActivateSelectTool, ShellRequest::ActivateSelect)]
-#[case::selection_undo(Action::SelectionUndo, ShellRequest::UndoSelection)]
-#[case::selection_redo(Action::SelectionRedo, ShellRequest::RedoSelection)]
-fn delegated_actions_do_not_claim_changes(
-    square: (EngineState, ShapeId),
-    #[case] action: Action,
-    #[case] request: ShellRequest,
-) {
-    let (mut state, _) = square;
-    assert_eq!(
-        state.dispatch(action),
-        Ok(Dispatch::Pending(request)),
-        "the shell must complete {action:?}"
-    );
-    assert!(
-        !state.can_undo_document(),
-        "delegation must not create document edits"
-    );
-}
-
-#[rstest]
 fn selecting_twice_reports_only_one_change(square: (EngineState, ShapeId)) {
     let (mut state, id) = square;
     let previous = state.selection.clone();
@@ -149,6 +129,10 @@ fn selecting_twice_reports_only_one_change(square: (EngineState, ShapeId)) {
         state.dispatch(Action::SelectAll),
         Ok(Dispatch::Changed(Changes {
             previous_selection: Some(previous),
+            interaction: InteractionChanges {
+                selection_history: true,
+                tool: false
+            },
             ..Changes::default()
         })),
         "selection alone must change"
@@ -168,6 +152,8 @@ fn selecting_twice_reports_only_one_change(square: (EngineState, ShapeId)) {
 #[case::undo(Action::Undo)]
 #[case::redo(Action::Redo)]
 #[case::clear(Action::DeselectAll)]
+#[case::selection_undo(Action::SelectionUndo)]
+#[case::selection_redo(Action::SelectionRedo)]
 #[case::reorder(Action::RaiseSelection)]
 fn unavailable_actions_have_no_effect(square: (EngineState, ShapeId), #[case] action: Action) {
     let (mut state, _) = square;
@@ -210,7 +196,8 @@ fn partial_deletion_reports_geometry_without_history(square: (EngineState, Shape
                 changes: Changes {
                     document: true,
                     document_history: false,
-                    previous_selection: None
+                    previous_selection: None,
+                    ..
                 },
                 ..
             })
@@ -254,7 +241,7 @@ fn redo_reports_document_and_cursor_changes(square: (EngineState, ShapeId)) {
         Ok(Dispatch::Changed(Changes {
             document: true,
             document_history: true,
-            previous_selection: None,
+            ..Changes::default()
         })),
         "redo should remove the shape and consume the redo entry"
     );

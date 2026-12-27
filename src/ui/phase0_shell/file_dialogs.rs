@@ -12,17 +12,13 @@ use std::path::{Path, PathBuf};
 
 use futures::channel::oneshot;
 use gpui::{AsyncWindowContext, Context, PathPromptOptions, WeakEntity, Window};
-use gpui_component::history::History;
 
 use super::Phase0Shell;
-use crate::{
-    model::{SelectToolState, Selection},
-    svg::export::{
-        CanvasSize,
-        ExportOptions,
-        export_svg_with_metadata_checked,
-        export_svg_with_resources_web_ready_checked,
-    },
+use crate::svg::export::{
+    CanvasSize,
+    ExportOptions,
+    export_svg_with_metadata_checked,
+    export_svg_with_resources_web_ready_checked,
 };
 
 /// Channel that yields the path chosen by a save prompt.
@@ -226,14 +222,12 @@ async fn apply_open_prompt(
 
     let _update_result = this.update(&mut cx, move |view, view_cx| {
         if let Some(imported) = loaded_state {
-            view.state.document = imported.document;
-            view.state.resources = imported.resources;
-            view.state.gauss_metadata_block = imported.gauss_metadata_block;
-            view.state.clear_document_history();
-            view.selection_history = History::new();
-            view.state.selection = Selection::empty();
-            view.select_tool_state = SelectToolState::Idle;
-            view.state.active_path = None;
+            view.state.open_document(
+                imported.document,
+                imported.resources,
+                imported.gauss_metadata_block,
+            );
+            view.clear_hover();
             view.last_history_error = None;
             view.last_history_error_typed = None;
             view.last_opened_path = Some(first_path);

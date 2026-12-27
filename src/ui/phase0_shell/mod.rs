@@ -19,7 +19,6 @@ mod icon_button;
 mod input;
 mod manipulate;
 mod resize_border;
-mod selection_history;
 mod style_controls;
 #[cfg(any(test, feature = "test-support", coverage, coverage_nightly))]
 mod test_helpers;
@@ -35,7 +34,6 @@ mod window_controls;
 use std::path::PathBuf;
 
 use gpui::prelude::*;
-use gpui_component::history::History;
 
 pub use self::a11y_service::{
     A11yActionRequestError,
@@ -50,14 +48,7 @@ pub use self::a11y_service::{
 };
 use self::file_dialogs::OpenPromptMode;
 use super::phase0_support::demo_document;
-use crate::model::{
-    EngineState,
-    KeyContext,
-    SelectPointerHit,
-    SelectToolState,
-    Vec2,
-    history::HistoryError,
-};
+use crate::model::{EngineState, KeyContext, SelectPointerHit, Vec2, history::HistoryError};
 
 /// Cached hover hit-test result and the inputs it was computed from.
 struct HoverCache {
@@ -209,12 +200,6 @@ pub struct Phase0Shell {
     /// Strategy used when prompting for a document to open.
     open_prompt_mode: OpenPromptMode,
 
-    /// Selection change history (separate from document history).
-    selection_history: History<selection_history::SelectionHistoryItem>,
-
-    // Interaction state
-    /// Current state of the select tool FSM.
-    select_tool_state: SelectToolState,
     /// Item currently under the pointer, if any.
     hover_hit: SelectPointerHit,
     /// Counter bumped whenever the document changes, invalidating caches.
@@ -282,8 +267,6 @@ impl Phase0Shell {
             did_focus: false,
             did_request_quit: false,
             open_prompt_mode: OpenPromptMode::Native,
-            selection_history: History::new(),
-            select_tool_state: SelectToolState::Idle,
             hover_hit: SelectPointerHit::None,
             document_generation: 0,
             hover_cache: None,

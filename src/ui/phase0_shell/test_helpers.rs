@@ -116,7 +116,7 @@ impl Phase0Shell {
     /// editor operations instead.
     pub fn replace_document_for_tests(&mut self, document: Document) {
         self.state.document = document;
-        self.select_tool_state = SelectToolState::Idle;
+        self.state.select_tool_state = SelectToolState::Idle;
         self.hover_hit = SelectPointerHit::None;
         self.state.active_path = None;
     }
@@ -128,7 +128,7 @@ impl Phase0Shell {
     /// helper.
     pub fn replace_selection_for_tests(&mut self, selection: Selection) {
         self.state.selection = selection;
-        self.select_tool_state = SelectToolState::Idle;
+        self.state.select_tool_state = SelectToolState::Idle;
         self.hover_hit = SelectPointerHit::None;
     }
 
@@ -138,7 +138,7 @@ impl Phase0Shell {
     /// assembling the real editor UI.
     #[must_use]
     pub const fn is_dragging(&self) -> bool {
-        matches!(self.select_tool_state, SelectToolState::Dragging(_))
+        matches!(self.state.select_tool_state, SelectToolState::Dragging(_))
     }
 
     /// Return the latest manipulate hover hit snapshot.

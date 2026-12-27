@@ -5,6 +5,7 @@ use super::{
     EngineState,
     SelItem,
     Selection,
+    ToolInputEvent,
     ToolMode,
     UserError,
     history::ReplayDirection,
@@ -13,15 +14,15 @@ use super::{
 
 mod observation;
 mod outcome;
+mod tools;
 
-use observation::Observation;
-pub use outcome::{Changes, Dispatch, DispatchError, ShellRequest};
+pub use outcome::{Changes, Dispatch, DispatchError, InteractionChanges};
 
 impl EngineState {
     /// Route one editor request without requiring a window.
     ///
-    /// Shape deletion takes priority over anchors in mixed selections. Clients
-    /// retain previous selections for their independent selection history.
+    /// Shape deletion takes priority over anchors in mixed selections. The core
+    /// records selection changes independently of document edits.
     ///
     /// # Errors
     ///
@@ -52,10 +53,14 @@ impl EngineState {
                 Ok(self.select(Selection { items }))
             }
             Action::DeselectAll => Ok(self.select(Selection::empty())),
-            Action::ActivatePenTool => Ok(Dispatch::Pending(ShellRequest::ActivatePen)),
-            Action::ActivateSelectTool => Ok(Dispatch::Pending(ShellRequest::ActivateSelect)),
-            Action::SelectionUndo => Ok(Dispatch::Pending(ShellRequest::UndoSelection)),
-            Action::SelectionRedo => Ok(Dispatch::Pending(ShellRequest::RedoSelection)),
+            Action::ActivatePenTool => {
+                self.handle_tool_input_event(ToolInputEvent::ActivateDraw { edge_mode: None })
+            }
+            Action::ActivateSelectTool => {
+                self.handle_tool_input_event(ToolInputEvent::ActivateManipulate)
+            }
+            Action::SelectionUndo => Ok(self.undo_selection()),
+            Action::SelectionRedo => Ok(self.redo_selection()),
             Action::Undo => self.dispatch_replay(ReplayDirection::Undo),
             Action::Redo => self.dispatch_replay(ReplayDirection::Redo),
             Action::DeleteSelection => self.delete_selection(),
@@ -81,11 +86,18 @@ impl EngineState {
         if selection == self.selection {
             Dispatch::Unchanged
         } else {
-            Dispatch::Changed(Changes {
-                previous_selection: Some(std::mem::replace(&mut self.selection, selection)),
-                ..Changes::default()
-            })
+            let mut changes = Changes::default();
+            self.replace_and_record(selection, &mut changes);
+            Dispatch::Changed(changes)
         }
+    }
+
+    /// Keep a snapshot for selection replay independently of the reported change.
+    fn replace_and_record(&mut self, next: Selection, changes: &mut Changes) {
+        let previous = std::mem::replace(&mut self.selection, next);
+        changes.interaction.selection_history =
+            self.record_selection_change(previous.clone(), self.selection.clone());
+        changes.previous_selection = Some(previous);
     }
 
     /// Resolve the contextual delete binding before preparing a command.
@@ -120,17 +132,9 @@ impl EngineState {
             Err(UserError::EmptySelection) => return Ok(Dispatch::Unchanged),
             Err(error) => return Err(DispatchError::Preparation(error)),
         };
-        let before = Observation::capture(&command, &self.document);
-        let result = self.apply_document_command(command);
-        let document = before.changed(&self.document, result.is_ok());
-        if let Err(source) = result {
-            return Err(DispatchError::Application {
-                source,
-                changes: Changes {
-                    document,
-                    ..Changes::default()
-                },
-            });
+        let mut changes = Changes::default();
+        if let Err(source) = self.apply_observed_command(command, &mut changes) {
+            return Err(DispatchError::Application { source, changes });
         }
         let replacement = match action {
             Action::DeleteSelection | Action::DeleteSelectedAnchors => Some(Selection::empty()),
@@ -146,12 +150,11 @@ impl EngineState {
             }
             _ => None,
         };
-        Ok(Dispatch::Changed(Changes {
-            document,
-            document_history: true,
-            previous_selection: replacement
-                .map(|next| std::mem::replace(&mut self.selection, next)),
-        }))
+        if let Some(next) = replacement {
+            self.replace_and_record(next, &mut changes);
+            changes.interaction.tool = self.reset_select_tool();
+        }
+        Ok(Dispatch::Changed(changes))
     }
 }
 

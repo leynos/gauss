@@ -1,7 +1,7 @@
 //! Manipulate-mode event adapter for `SelectTool`.
 //!
 //! Pointer input is translated to model-layer `ToolInputEvent` values. The
-//! `SelectTool` FSM emits commands, and `Phase0Shell` applies those commands.
+//! editor applies the commands emitted by the `SelectTool` FSM.
 
 #![expect(
     clippy::float_arithmetic,
@@ -17,9 +17,7 @@ use crate::model::{
     SelectPointerDownInput,
     SelectPointerMoveInput,
     SelectPointerUpInput,
-    SelectTool,
     SelectToolState,
-    Tool,
     ToolInputEvent,
     Vec2,
 };
@@ -48,22 +46,15 @@ impl Phase0Shell {
             .hit_test_index()
             .pointer_hit(cursor_world, tolerance_world);
 
-        let transition = Tool::transition(
-            &SelectTool,
-            self.state.tool_mode,
-            self.state.edge_mode,
-            ToolInputEvent::SelectPointerDown {
-                input: Box::new(SelectPointerDownInput {
-                    drag_snapshot: SelectDragDocumentSnapshot::from_document(&self.state.document),
-                    previous_selection: self.state.selection.clone(),
-                    hit,
-                    cursor_world,
-                    is_shift_held: event.modifiers.shift,
-                }),
-            },
-        );
-
-        self.apply_tool_commands(transition.commands)
+        self.handle_tool_input_event(ToolInputEvent::SelectPointerDown {
+            input: Box::new(SelectPointerDownInput {
+                drag_snapshot: SelectDragDocumentSnapshot::from_document(&self.state.document),
+                previous_selection: self.state.selection.clone(),
+                hit,
+                cursor_world,
+                is_shift_held: event.modifiers.shift,
+            }),
+        })
     }
 
     /// Update hover state and forward drag movement to the select tool.
@@ -73,7 +64,7 @@ impl Phase0Shell {
     pub(super) fn handle_canvas_mouse_move(&mut self, event: &MouseMoveEvent) -> bool {
         let did_update_hover = event.pressed_button != Some(MouseButton::Left)
             && self.update_hover_hit(event.position);
-        let is_dragging = matches!(self.select_tool_state, SelectToolState::Dragging(_));
+        let is_dragging = matches!(self.state.select_tool_state, SelectToolState::Dragging(_));
         let did_apply_pointer_move = self.handle_pointer_event(
             event.position,
             event.pressed_button == Some(MouseButton::Left),
@@ -94,7 +85,7 @@ impl Phase0Shell {
     /// Returns whether the resulting commands changed observable shell or
     /// document state, including selection and select-tool state.
     pub(super) fn handle_canvas_mouse_up(&mut self, event: &MouseUpEvent) -> bool {
-        let select_tool_state = self.select_tool_state.clone();
+        let select_tool_state = self.state.select_tool_state.clone();
         self.handle_pointer_event(
             event.position,
             event.button == MouseButton::Left,
@@ -176,14 +167,7 @@ impl Phase0Shell {
         }
 
         let cursor_world = cursor_world(&self.state.viewport, position);
-        let transition = Tool::transition(
-            &SelectTool,
-            self.state.tool_mode,
-            self.state.edge_mode,
-            create_event(cursor_world),
-        );
-
-        self.apply_tool_commands(transition.commands)
+        self.handle_tool_input_event(create_event(cursor_world))
     }
 }
 

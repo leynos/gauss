@@ -91,7 +91,7 @@ fn replay_failure_reports_independent_cursor_and_document_changes(
     assert!(
         matches!(result, Err(DispatchError::History {
         source: HistoryError::UndoReplayFailed { .. },
-        changes: Changes { document, document_history: true, previous_selection: None }
+        changes: Changes { document, document_history: true, previous_selection: None, .. }
     }) if document == include_valid_move),
         "replay must report its actual net effects, got {result:?}"
     );

@@ -39,6 +39,8 @@ This index groups Gauss documentation by its purpose and audience.
   — Find the namespace policy for Gauss SVG metadata.
 - [ADR 006: Rust build standard](adrs/adr-0006-rust-build-standard.md)
   — Review the development build and linker policy.
+- [ADR 0007: Selection history](adrs/adr-0007-move-selection-history-into-the-editor-core.md)
+  — Review the proposed amendment for independent selection undo in the core.
 
 ## Guides and reference
 

@@ -1,205 +1,89 @@
-//! Tool-command application helpers for `Phase0Shell`.
-//!
-//! This module keeps tool state transitions and command application out of the
-//! chrome layout module so each module remains small and focused.
+//! Translate editor results into shell notifications, hover state and errors.
 
 use super::{Phase0Shell, draw::DrawEdgeMode};
 use crate::model::{
-    Command,
+    Changes,
+    Dispatch,
+    DispatchError,
     SelectPointerHit,
-    SelectToolState,
-    Selection,
-    ShapeId,
-    Tool,
     ToolCommand,
     ToolInputEvent,
     ToolMode,
-    ToolModeFsm,
-    UserError,
-    apply_select_drag_preview,
-    restore_select_drag_preview,
 };
 
 impl Phase0Shell {
-    /// Activate draw mode with an optional edge mode override.
-    ///
-    /// `edge_mode` is forwarded to the draw activation event; `Some(mode)`
-    /// requests that mode, while `None` keeps draw mode activation without an
-    /// explicit override. Returns `true` when applying emitted tool commands
-    /// changes shell state or document state.
+    /// Forward the edge mode selected in the tool rail.
     pub(super) fn activate_draw_tool(&mut self, edge_mode: Option<DrawEdgeMode>) -> bool {
         self.handle_tool_input_event(ToolInputEvent::ActivateDraw { edge_mode })
     }
 
-    /// Activate manipulate/select mode through the tool FSM.
-    ///
-    /// Returns `true` when emitted commands mutate state (for example tool
-    /// mode, selection, or select-tool runtime state).
-    pub(super) fn activate_select_tool(&mut self) -> bool {
-        self.handle_tool_input_event(ToolInputEvent::ActivateManipulate)
-    }
-
-    /// Evaluate one tool input event and apply all resulting commands.
-    ///
-    /// The transition is computed via `ToolModeFsm.transition(...)`, and
-    /// command application may mutate document/editor state. Returns `true`
-    /// when at least one emitted command changes state.
+    /// Submit an input snapshot to the editor and refresh the view if needed.
     pub(super) fn handle_tool_input_event(&mut self, event: ToolInputEvent) -> bool {
-        let transition = ToolModeFsm.transition(self.state.tool_mode, self.state.edge_mode, event);
-        self.apply_tool_commands(transition.commands)
+        let result = self.state.handle_tool_input_event(event);
+        self.present_dispatch(result)
     }
 
-    /// Apply a sequence of tool commands in order.
-    ///
-    /// Accepts any `IntoIterator<Item = ToolCommand>`, mutates shell/document
-    /// state per command, and returns whether any command changed state. On
-    /// command errors this logs the error, records `last_history_error`, and
-    /// returns the accumulated change state for commands applied before failure.
+    /// Submit explicit tool output such as clearing a stale active path.
     pub(super) fn apply_tool_commands(
         &mut self,
         commands: impl IntoIterator<Item = ToolCommand>,
     ) -> bool {
-        let mut did_change = false;
+        let result = self.state.apply_tool_commands(commands);
+        self.present_dispatch(result)
+    }
 
-        for command in commands {
-            match self.apply_tool_command(command) {
-                Ok(command_changed) => {
-                    did_change |= command_changed;
+    /// Return whether the shell should redraw after presenting the editor result.
+    pub(super) fn present_dispatch(&mut self, result: Result<Dispatch, DispatchError>) -> bool {
+        match result {
+            Ok(Dispatch::Unchanged) => false,
+            Ok(Dispatch::Changed(changes)) => {
+                self.refresh_interaction(&changes);
+                if changes.document_history {
+                    self.handle_history_result(Ok(()));
                 }
-                Err(error) => {
-                    log::error!("{error}");
-                    self.last_history_error = Some(error.to_string());
-                    // Preserve "state changed" semantics so callers still
-                    // trigger redraw when earlier commands mutated state.
-                    return did_change;
-                }
+                true
+            }
+            Err(DispatchError::History { source, changes }) => {
+                self.refresh_interaction(&changes);
+                self.handle_history_result(Err(source));
+                true
+            }
+            Err(error @ DispatchError::Unsupported(_)) => {
+                self.report_error(error.to_string());
+                true
+            }
+            Err(DispatchError::Application { source, changes }) => {
+                self.refresh_interaction(&changes);
+                log::error!("{source}");
+                self.last_history_error = Some(source.to_string());
+                self.last_history_error_typed = None;
+                changes != Changes::default()
+            }
+            Err(DispatchError::Preparation(source)) => {
+                log::error!("model action rejected: {source}");
+                false
             }
         }
-
-        did_change
     }
 
-    /// Apply one tool command, reporting whether it changed observable state.
-    fn apply_tool_command(&mut self, command: ToolCommand) -> Result<bool, UserError> {
-        Ok(match command {
-            ToolCommand::ApplyDocumentCommand(document_command) => {
-                self.apply_document_tool_command(*document_command)?
-            }
-            ToolCommand::SetToolMode(mode) => self.set_tool_mode_if_changed(mode),
-            ToolCommand::SetEdgeMode(mode) => self.set_edge_mode_if_changed(mode),
-            ToolCommand::SetActivePath(path) => self.set_active_path_if_changed(path),
-            ToolCommand::SetSelection(selection) => self.set_selection_if_changed(selection),
-            ToolCommand::RecordSelectionChange { from, to } => {
-                self.record_selection_change_if_needed(from, to)
-            }
-            ToolCommand::SetSelectToolState(state) => self.set_select_tool_state_if_changed(state),
-            ToolCommand::PreviewSelectDrag { cursor_world } => {
-                let did_change = apply_select_drag_preview(
-                    &mut self.state.document,
-                    &self.select_tool_state,
-                    cursor_world,
-                );
-                if did_change {
-                    self.invalidate_hover_cache();
-                }
-                did_change
-            }
-            ToolCommand::RestoreSelectDragPreview => {
-                let did_change =
-                    restore_select_drag_preview(&mut self.state.document, &self.select_tool_state);
-                if did_change {
-                    self.invalidate_hover_cache();
-                }
-                did_change
-            }
-        })
+    /// The hover cache belongs to the view, including during drag previews.
+    fn refresh_interaction(&mut self, changes: &Changes) {
+        if changes.interaction.tool && self.state.tool_mode != ToolMode::Manipulate {
+            self.clear_hover();
+        } else if changes.document {
+            self.invalidate_hover_cache();
+        }
     }
 
-    /// Apply a document command and invalidate the hover cache.
-    fn apply_document_tool_command(&mut self, command: Command) -> Result<bool, UserError> {
-        self.apply_command(command)?;
+    /// Remove hover state when opening a drawing or leaving manipulate mode.
+    pub(super) const fn clear_hover(&mut self) {
+        self.hover_hit = SelectPointerHit::None;
         self.invalidate_hover_cache();
-        Ok(true)
     }
 
-    /// Advance the document generation and drop the cached hover result.
+    /// Advance the generation used by hit-test caching.
     const fn invalidate_hover_cache(&mut self) {
         self.document_generation = self.document_generation.wrapping_add(1);
         self.hover_cache = None;
-    }
-
-    /// Switch tool mode, clearing drag previews and hover when leaving
-    /// manipulate mode.
-    fn set_tool_mode_if_changed(&mut self, mode: ToolMode) -> bool {
-        let mut did_change = false;
-
-        if self.state.tool_mode != mode {
-            self.state.tool_mode = mode;
-            did_change = true;
-        }
-
-        if mode != ToolMode::Manipulate && self.select_tool_state != SelectToolState::Idle {
-            let did_restore =
-                restore_select_drag_preview(&mut self.state.document, &self.select_tool_state);
-            if did_restore {
-                self.invalidate_hover_cache();
-            }
-            self.select_tool_state = SelectToolState::Idle;
-            did_change = true;
-        }
-
-        if mode != ToolMode::Manipulate && self.hover_hit != SelectPointerHit::None {
-            self.hover_hit = SelectPointerHit::None;
-            self.invalidate_hover_cache();
-            did_change = true;
-        }
-
-        did_change
-    }
-
-    /// Set the edge mode, returning whether it differed.
-    fn set_edge_mode_if_changed(&mut self, mode: DrawEdgeMode) -> bool {
-        if self.state.edge_mode == mode {
-            return false;
-        }
-        self.state.edge_mode = mode;
-        true
-    }
-
-    /// Set the active path, returning whether it differed.
-    fn set_active_path_if_changed(&mut self, path: Option<ShapeId>) -> bool {
-        if self.state.active_path == path {
-            return false;
-        }
-        self.state.active_path = path;
-        true
-    }
-
-    /// Replace the selection, returning whether it differed.
-    fn set_selection_if_changed(&mut self, selection: Selection) -> bool {
-        if self.state.selection == selection {
-            return false;
-        }
-        self.state.selection = selection;
-        true
-    }
-
-    /// Record a selection transition unless it is a no-op.
-    fn record_selection_change_if_needed(&mut self, from: Selection, to: Selection) -> bool {
-        if from == to {
-            return false;
-        }
-        self.record_selection_change(from, to);
-        true
-    }
-
-    /// Replace the select-tool state, returning whether it differed.
-    fn set_select_tool_state_if_changed(&mut self, state: SelectToolState) -> bool {
-        if self.select_tool_state == state {
-            return false;
-        }
-
-        self.select_tool_state = state;
-        true
     }
 }

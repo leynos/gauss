@@ -15,10 +15,8 @@ pub(crate) use crate::model::ToolMode;
 use crate::model::{
     Command,
     EdgeMode,
-    PenTool,
     PenToolActiveShape,
     PenToolClickInput,
-    Tool,
     ToolCommand,
     ToolInputEvent,
     UserError,
@@ -55,25 +53,18 @@ impl Phase0Shell {
             |snapshot| snapshot.shape.id,
         );
 
-        let transition = Tool::transition(
-            &PenTool,
-            self.state.tool_mode,
-            self.state.edge_mode,
-            ToolInputEvent::PenCanvasClicked {
-                input: Box::new(PenToolClickInput {
-                    cursor_world,
-                    zoom: self.state.viewport.zoom(),
-                    current_style: self.state.current_style.clone(),
-                    active_path: self.state.active_path,
-                    active_shape,
-                    next_shape_id,
-                    document_len: self.state.document.len(),
-                    snap_radius_px: PenToolClickInput::DEFAULT_SNAP_RADIUS_PX,
-                }),
-            },
-        );
-
-        self.apply_tool_commands(transition.commands)
+        self.handle_tool_input_event(ToolInputEvent::PenCanvasClicked {
+            input: Box::new(PenToolClickInput {
+                cursor_world,
+                zoom: self.state.viewport.zoom(),
+                current_style: self.state.current_style.clone(),
+                active_path: self.state.active_path,
+                active_shape,
+                next_shape_id,
+                document_len: self.state.document.len(),
+                snap_radius_px: PenToolClickInput::DEFAULT_SNAP_RADIUS_PX,
+            }),
+        })
     }
 
     /// Clone the shape behind the active path for pen-tool input.

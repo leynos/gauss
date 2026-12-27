@@ -4,6 +4,8 @@
 
 Accepted (2026-02-12) — `undo_2` selected for document history.
 
+> Amended by ADR-0007 (2026-12-27) — proposed for review.
+
 ## Date
 
 2026-01-17.
@@ -209,3 +211,11 @@ trivial if upstream becomes unmaintained.
 - **2026-11-11:** The published serial remains `002`; its canonical filename
   is `docs/adrs/adr-0002-undo-history-crate-selection.md`. The accepted
   decision is unchanged.
+
+## Amendments
+
+- 2026-12-27 —
+  [ADR 0007](adr-0007-move-selection-history-into-the-editor-core.md) proposes
+  moving independent selection history to the editor core. The original
+  decision above records the previous owner. The accepted choice of `undo_2`
+  for document history remains unchanged.
