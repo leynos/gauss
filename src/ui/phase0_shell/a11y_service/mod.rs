@@ -323,9 +323,10 @@ impl A11yService {
 /// Selected shapes are filtered to those still present in the draw-order
 /// document, so stale selection entries never reach the tree.
 fn snapshot_from_shell(shell: &Phase0Shell) -> A11ySnapshot {
-    let shapes = shell
-        .state
-        .document
+    let view = shell.state.inspect();
+    let history = view.document_history();
+    let shapes = view
+        .document()
         .iter_in_draw_order()
         .map(|shape| A11yShapeSnapshot {
             id: shape.id,
@@ -335,18 +336,17 @@ fn snapshot_from_shell(shell: &Phase0Shell) -> A11ySnapshot {
         })
         .collect::<Vec<_>>();
     let valid_shape_ids = shapes.iter().map(|shape| shape.id).collect::<BTreeSet<_>>();
-    let selected_shape_ids = shell
-        .state
-        .selection
+    let selected_shape_ids = view
+        .selection()
         .selected_shapes()
         .filter(|id| valid_shape_ids.contains(id))
         .collect::<BTreeSet<_>>();
 
     A11ySnapshot {
-        tool_mode: shell.state.tool_mode,
-        edge_mode: shell.state.edge_mode,
-        can_undo: shell.state.can_undo_document(),
-        can_redo: shell.state.can_redo_document(),
+        tool_mode: view.tool_mode(),
+        edge_mode: view.edge_mode(),
+        can_undo: history.undo,
+        can_redo: history.redo,
         is_maximized: shell.last_maximized_state == Some(true),
         selected_shape_ids,
         shapes,

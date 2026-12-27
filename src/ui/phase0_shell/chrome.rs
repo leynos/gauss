@@ -224,14 +224,13 @@ impl Phase0Shell {
     /// Each button is disabled, and its click handler omitted, when the
     /// corresponding history operation is unavailable.
     fn top_bar_edit_actions(&self, cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        let can_undo = self.state.can_undo_document();
-        let undo_state = if can_undo {
+        let history = self.state.inspect().document_history();
+        let undo_state = if history.undo {
             IconButtonState::Enabled
         } else {
             IconButtonState::Disabled
         };
-        let can_redo = self.state.can_redo_document();
-        let redo_state = if can_redo {
+        let redo_state = if history.redo {
             IconButtonState::Enabled
         } else {
             IconButtonState::Disabled
@@ -243,7 +242,7 @@ impl Phase0Shell {
             undo_state,
             Some(self.localize(&MessageId::chrome_edit_undo())),
         );
-        if can_undo {
+        if history.undo {
             undo_button =
                 undo_button.on_click(cx.listener(|shell: &mut Self, _event, _window, view_cx| {
                     shell.execute_model_action(crate::model::Action::Undo, view_cx);
@@ -256,7 +255,7 @@ impl Phase0Shell {
             redo_state,
             Some(self.localize(&MessageId::chrome_edit_redo())),
         );
-        if can_redo {
+        if history.redo {
             redo_button =
                 redo_button.on_click(cx.listener(|shell: &mut Self, _event, _window, view_cx| {
                     shell.execute_model_action(crate::model::Action::Redo, view_cx);

@@ -15,6 +15,7 @@ use super::{
     document::Document,
 };
 
+mod availability;
 mod error;
 #[cfg(feature = "test-support")]
 mod test_support;
@@ -217,12 +218,7 @@ impl DocumentUndoHistory {
         direction: ReplayDirection,
         before_apply: impl FnOnce(&Document),
     ) -> Result<(), HistoryError> {
-        if self.active_group.is_some() {
-            return Err(match direction {
-                ReplayDirection::Undo => HistoryError::UndoWhileGroupActive,
-                ReplayDirection::Redo => HistoryError::RedoWhileGroupActive,
-            });
-        }
+        self.check_replay_group(direction)?;
         let actions: Vec<_> = match direction {
             ReplayDirection::Undo => self.commands.undo(),
             ReplayDirection::Redo => self.commands.redo(),

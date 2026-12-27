@@ -167,8 +167,9 @@ This allows selection changes to be undone without affecting the document, and
 vice versa. For example, after selecting several shapes and then undoing the
 selection, the shapes themselves remain unchanged.
 
-Document history is now owned internally by the engine state. Shortcuts and
-visible undo/redo behaviour are unchanged.
+The toolbar shows the current Undo and Redo availability. Both document
+controls are unavailable while a compound edit is open. Selection history
+remains available independently.
 
 **Single undo step per gesture:** Each user gesture — whether a drag, a click
 in draw mode, a style change, or a keyboard command — produces exactly one undo

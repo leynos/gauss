@@ -3,6 +3,7 @@
 use rstest::{fixture, rstest};
 
 mod interaction;
+mod queries;
 mod replay;
 use super::{
     Action,
