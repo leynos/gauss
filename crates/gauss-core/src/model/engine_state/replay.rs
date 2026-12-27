@@ -4,6 +4,11 @@ use super::EngineState;
 use crate::model::{Changes, Dispatch, DispatchError, history::ReplayDirection};
 
 impl EngineState {
+    /// A blocked history group disables replay just like an exhausted cursor.
+    pub(in crate::model) fn can_replay(&self, direction: ReplayDirection) -> bool {
+        matches!(self.document_history.replay_available(direction), Ok(true))
+    }
+
     /// Any group member can change arbitrary geometry, even after an earlier
     /// member fails. Compare the final shapes separately from cursor movement.
     pub(in crate::model) fn dispatch_replay(

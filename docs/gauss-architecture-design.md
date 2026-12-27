@@ -335,6 +335,23 @@ document history. `EngineState::open_document` installs decoded shapes,
 resources and metadata and clears both histories, the selection, drag state and
 active path. The file adapter calls it only after a successful import.
 
+**Read-only inspection.** Adapters call `EngineState::inspect` to borrow an
+`EditorView` for one read. It exposes the ordered document, geometry by shape
+identifier, resources, selection, viewport, tool and history availability. The
+view borrows collections and gesture state directly. Borrowing prevents edits
+through the view and ensures the adapter acquires a new view after an edit. The
+toolbar and accessibility snapshot both read `EditorView::document_history`.
+
+`EditorView::is_applicable` uses the dispatcher's private route and the same
+command preparation for document edits. It rejects unsupported requests, no-ops
+and invalid targets without applying the command. Preparation may allocate
+temporary command data. A successful check means the request can start. Later
+application or replay may still fail. Document replay and inspection share the
+open-group check. The undo query also accounts for retained branches in
+`undo_2`. A historical undo can itself be undone even when the realized entry
+count is zero. Selection history availability remains independent of document
+grouping.
+
 **Model action dispatch.** GPUI bindings, toolbar history controls and
 AccessKit requests submit model actions to `EngineState::dispatch` in
 `gauss-core`. Native window operations remain in the shell. Only document edits

@@ -13,6 +13,7 @@ pub(crate) mod colour;
 pub mod command;
 mod dispatch;
 pub mod document;
+mod editor_view;
 pub mod engine_state;
 pub(crate) mod geometry;
 pub mod history;
@@ -56,6 +57,7 @@ pub use command::{
 };
 pub use dispatch::{Changes, Dispatch, DispatchError, InteractionChanges};
 pub use document::Document;
+pub use editor_view::{EditorView, HistoryAvailability};
 pub use engine_state::EngineState;
 pub(crate) use geometry::{CubicSegment, cubic_point};
 pub use geometry::{ShapeWorldBounds, shape_world_bounds};
