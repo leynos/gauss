@@ -8,8 +8,7 @@ use super::{
 use crate::model::{Anchor, Document, Vec2};
 
 /// Translate an anchor position and its handles by the given delta.
-#[expect(clippy::missing_const_for_fn, reason = "uses mutable reference")]
-fn translate_anchor(anchor: &mut Anchor, delta: Vec2) {
+const fn translate_anchor(anchor: &mut Anchor, delta: Vec2) {
     anchor.pos = anchor.pos.add(delta);
     if let Some(h) = anchor.handle_in.as_mut() {
         *h = h.add(delta);

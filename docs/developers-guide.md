@@ -667,11 +667,35 @@ parity, duplicate keys, placeholder parity, and lookup. When adding a locale,
 update the module, the registry, the test oracle, and the localization glossary
 together. The translator-facing workflow is in `docs/translators-guide.md`.
 
+## Rust toolchain migration checklist
+
+The pin in `rust-toolchain.toml` selects the build compiler. It does not set a
+minimum supported Rust version (MSRV). The separate nightly formatter pin
+continues to govern formatting.
+
+1. Install the proposed channel and components from `rust-toolchain.toml`.
+   Confirm the active toolchain with `rustup show active-toolchain`.
+2. Audit workspace `#[expect]` attributes and their reasons. Validate proposed
+   `const fn` changes with `make typecheck` before removing obsolete
+   expectations. A public function made callable in constant expressions must
+   preserve that capability for downstream callers.
+3. Run `make lint-clippy` after each pass. Making a callee constant can expose
+   another eligible caller. Fix the source and repeat until the workspace
+   passes with warnings denied. Keep lint levels and MSRV policy unchanged.
+4. Run `make check-fmt`, `make lint`, and `make test` in order. The existing
+   continuous integration lint gate covers Rustdoc, workspace Clippy across all
+   targets and features, and Whitaker. For documentation changes, run
+   `make fmt` before these gates and `make markdownlint` and `make nixie`
+   afterwards.
+5. Record the pin, commands, results, and environmental blockers in the pull
+   request. In Bash, enable `set -o pipefail` before piping output through
+   `tee` so a failing command still fails the pipeline.
+
 ## The build standard
 
 Development, test, lint, and typecheck builds use the `mold` linker on Linux;
-the parallel frontend flag is nightly-only, and the pinned `1.99.1` is stable,
-so it is not used. These are defaults in `.cargo/config.toml`, which Cargo
+the stable channel in `rust-toolchain.toml` excludes the nightly-only parallel
+frontend flag. These are defaults in `.cargo/config.toml`, which Cargo
 discovers on its own, so a bare `cargo build` gets them. `mold` ships for Linux
 only, so the linker flag lives in a Linux-only table and macOS and Windows keep
 their platform linker. Cargo selects one `rustflags` source rather than merging
@@ -731,7 +755,7 @@ repository's own configuration. It starts no Cargo process.
 ### Cranelift
 
 Exception: Cranelift is not the development-profile backend, because Cranelift
-requires a nightly toolchain and this repository pins the stable `1.99.1`
-(recorded 2026-09-29 on `1.92.0`; the reason, a stable pin, has not changed,
-and no measurement was taken on `1.99.1`). Revisit if the repository moves to a
+requires nightly and `rust-toolchain.toml` pins a stable compiler (recorded
+2026-09-29 on `1.92.0`; the reason, a stable pin, has not changed, and no
+measurement was taken on `1.99.1`). Revisit if the repository moves to a
 nightly pin; leynos/gauss#186 is investigating the toolchain.

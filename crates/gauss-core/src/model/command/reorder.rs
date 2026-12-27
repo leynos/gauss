@@ -195,7 +195,7 @@ impl ReorderPlanner<'_> {
 
 /// Check that an operation changes the order and both indices address the document.
 /// In a three-shape document, a move from index 1 to 2 passes this check.
-fn is_valid_reorder_op(op: &ReorderOp, doc: &Document) -> bool {
+const fn is_valid_reorder_op(op: &ReorderOp, doc: &Document) -> bool {
     if op.from_index == op.to_index {
         return false;
     }
