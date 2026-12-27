@@ -375,3 +375,18 @@ fn web_ready_dangling_pattern_scenario(
     #[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup,
 ) {
 }
+
+#[then("the save error reports excess source bytes")]
+fn excess_source_error(
+    #[from(rstest_bdd_harness_context)] cx: &mut TestAppContext,
+) -> Result<(), TestSupportError> {
+    require_save_error(cx, "SVG source exceeds")
+}
+
+#[scenario(
+    path = "tests/features/file_io_save_dialog.feature",
+    name = "Native save refuses excess metadata before writing",
+    harness = rstest_bdd_harness_gpui::GpuiHarness,
+)]
+#[serial]
+fn refuse_excess_save(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

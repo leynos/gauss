@@ -51,10 +51,11 @@ pub(super) fn load_document_from_path(path: &Path) -> Result<ImportedSvg, String
 
     let dir =
         Dir::open_ambient_dir(directory, ambient_authority()).map_err(|err| err.to_string())?;
-    let svg = dir
-        .read_to_string(Utf8Path::new(file_name))
+    let file = dir
+        .open(Utf8Path::new(file_name))
         .map_err(|err| err.to_string())?;
 
+    let svg = crate::svg::source::read_source(file).map_err(|err| err.to_string())?;
     import_svg_with_resources(&svg).map_err(|err| err.to_string())
 }
 

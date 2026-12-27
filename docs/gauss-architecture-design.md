@@ -114,6 +114,32 @@ Architecture must ensure:
 - Non-SVG editor metadata is stored in a safe, namespaced way (see §10)
 - Export pipeline can optionally strip editor metadata to produce web‑ready SVG
 
+#### SVG source admission
+
+`gauss_svg::svg::source` owns the inclusive 8 MiB (8,388,608 byte) limit. Both
+`import_svg` and `import_svg_with_resources` check the encoded length before
+XML validation through the latter entry point. The GPUI open adapter passes its
+capability-relative file to `read_source`, which reads at most one extra byte
+to distinguish an exact fit from a truncated prefix. Size precedes UTF-8
+decoding. Read failures and invalid encodings remain distinct. Cancellation
+never opens a file. Only a successful import replaces the editing session.
+
+Native Save checks the actual rendered string with `check_source_size` before
+creating directories or writing. Web-ready export has a separate metadata
+policy. This limit bounds source consumption, not the memory used by the XML
+tree, geometry, resources, or the renderer.
+
+The largest repository icon measured 870 bytes. Synthetic drawings with a
+metadata block, one gradient, and 1, 1,000, or 100,000 short paths measured
+173, 42,131, and 4,200,131 bytes respectively. The default allows almost twice
+the largest sample for longer coordinates and metadata. These samples measure
+encoded size only.
+
+Run `kani crates/gauss-svg/proofs/source.rs` to check the production scalar
+decision over all target-sized lengths and limits. The proof assumes a reader
+reports the shorter of the source length and the cap. Reader tests exercise
+short reads, interruption, and error propagation separately.
+
 ### 2.6 Platform abstraction at the edges
 
 All platform-specific behaviour (dialogs, clipboard, filesystem integration,

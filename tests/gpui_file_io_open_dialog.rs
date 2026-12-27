@@ -10,6 +10,8 @@ mod fixtures;
 mod path_prompt;
 #[path = "common/scenario_state.rs"]
 mod scenario_state;
+#[path = "gpui_file_io_open_dialog/size.rs"]
+mod size;
 #[path = "common/temp_svg.rs"]
 mod temp_svg;
 #[path = "common/temp_svg_write.rs"]
@@ -36,6 +38,7 @@ struct ScenarioState {
     shell: Option<DurableShell>,
     temp_svg: Option<TempSvgFile>,
     initial_resources: Option<(usize, usize, usize)>,
+    before_rejection: Option<size::Snapshot>,
 }
 
 crate::scenario_state!(ScenarioState);
@@ -376,3 +379,11 @@ fn open_canonical_metadata(#[from(scenario_state_cleanup)] _cleanup: ScenarioSta
 )]
 #[serial]
 fn open_noncanonical_prefix(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
+
+#[scenario(
+    path = "tests/features/file_io_open_dialog.feature",
+    name = "An oversized second file preserves the edited drawing",
+    harness = rstest_bdd_harness_gpui::GpuiHarness,
+)]
+#[serial]
+fn refuse_excess_open(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
