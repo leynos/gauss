@@ -37,4 +37,5 @@ use crate::{
 mod basic;
 mod metadata;
 mod namespaces;
+mod numbers;
 mod resources;

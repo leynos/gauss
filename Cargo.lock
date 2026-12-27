@@ -2287,6 +2287,7 @@ version = "0.1.0"
 dependencies = [
  "gauss-core",
  "gauss-test-macros",
+ "proptest",
  "rstest",
  "rstest-bdd",
  "rstest-bdd-macros",
@@ -2304,6 +2305,7 @@ dependencies = [
  "cap-std",
  "gauss-core",
  "gauss-test-macros",
+ "proptest",
  "roxmltree 0.21.2",
  "rstest",
  "rstest-bdd",

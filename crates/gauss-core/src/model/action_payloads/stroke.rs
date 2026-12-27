@@ -1,6 +1,6 @@
 //! Stroke and rotation types for action payloads.
 
-use super::float::normalize_float;
+use super::float::{finite_scalar, non_negative_length};
 
 /// Stroke width in document units.
 #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
@@ -12,10 +12,9 @@ impl StrokeWidth {
     /// Returns `None` if the value is negative or non-finite.
     #[must_use]
     pub const fn new(value: super::Points) -> Option<Self> {
-        if value.0.is_finite() && value.0 >= 0.0 {
-            Some(Self(normalize_float(value.0)))
-        } else {
-            None
+        match non_negative_length(value.0) {
+            Some(normalized) => Some(Self(normalized)),
+            None => None,
         }
     }
 
@@ -40,10 +39,9 @@ impl Rotation {
     /// Returns `None` if the value is not finite.
     #[must_use]
     pub const fn new(value: super::Degrees) -> Option<Self> {
-        if value.0.is_finite() {
-            Some(Self(normalize_float(value.0)))
-        } else {
-            None
+        match finite_scalar(value.0) {
+            Some(normalized) => Some(Self(normalized)),
+            None => None,
         }
     }
 

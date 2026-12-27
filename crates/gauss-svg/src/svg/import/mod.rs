@@ -169,9 +169,12 @@ fn parse_shape_from_tag(
         resource_tags::AttributeName::from("stroke-width"),
     )
     .map(|value| {
-        value
+        let raw = value
             .parse::<f32>()
-            .map_err(|_| SvgImportError::InvalidNumber)
+            .map_err(|_| SvgImportError::InvalidNumber)?;
+        crate::model::action::StrokeWidth::new(crate::model::action::Points(raw))
+            .map(|width| width.value())
+            .ok_or(SvgImportError::InvalidNumber)
     })
     .transpose()?
     .unwrap_or(1.0);

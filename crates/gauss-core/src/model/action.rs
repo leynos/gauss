@@ -61,6 +61,8 @@ pub use action_payloads::{
     StrokeWidth,
     UnitF32,
     UnitF32Error,
+    finite_scalar,
+    non_negative_length,
 };
 
 /// Categorization of actions for dispatch routing.

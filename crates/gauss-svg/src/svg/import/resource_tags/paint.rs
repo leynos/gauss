@@ -19,7 +19,7 @@ use super::{
     attribute_value,
     extract_single_tags,
 };
-use crate::model::{GradientStop, Paint, ResourceStore, parse_hex_rgb};
+use crate::model::{GradientStop, Paint, ResourceStore, action::UnitF32, parse_hex_rgb};
 
 /// Parse a paint attribute and optional opacity attribute into typed paint.
 pub(in crate::svg::import) fn parse_paint_with_opacity(
@@ -140,14 +140,11 @@ fn parse_opacity_to_alpha(value: &str) -> Result<u8, SvgImportError> {
         return Err(SvgImportError::InvalidOpacity);
     }
 
-    let opacity = s
+    let raw = s
         .parse::<f32>()
         .map_err(|_| SvgImportError::InvalidOpacity)?;
-    if !(0.0..=1.0).contains(&opacity) {
-        return Err(SvgImportError::InvalidOpacity);
-    }
-
-    let scaled = (opacity * 255.0).round();
+    let opacity = UnitF32::try_from(raw).map_err(|_| SvgImportError::InvalidOpacity)?;
+    let scaled = (opacity.value() * 255.0).round();
     #[expect(
         clippy::cast_possible_truncation,
         reason = "opacity is validated to 0..=1 so the scaled value fits in u8"
@@ -164,18 +161,17 @@ fn parse_opacity_to_alpha(value: &str) -> Result<u8, SvgImportError> {
 /// For example, `50%` becomes `0.5`; malformed text returns `InvalidNumber`.
 fn parse_offset(value: &str) -> Result<f32, SvgImportError> {
     let trimmed = value.trim();
-    if trimmed.is_empty() {
-        return Err(SvgImportError::InvalidNumber);
-    }
-
-    if let Some(percent) = trimmed.strip_suffix('%') {
-        let number = percent
-            .parse::<f32>()
-            .map_err(|_| SvgImportError::InvalidNumber)?;
-        return Ok(number / 100.0);
-    }
-
-    trimmed
+    let percent = trimmed.strip_suffix('%');
+    let number = percent
+        .unwrap_or(trimmed)
         .parse::<f32>()
+        .map_err(|_| SvgImportError::InvalidNumber)?;
+    let offset = if percent.is_some() {
+        number / 100.0
+    } else {
+        number
+    };
+    UnitF32::try_from(offset)
+        .map(|unit| unit.value())
         .map_err(|_| SvgImportError::InvalidNumber)
 }
