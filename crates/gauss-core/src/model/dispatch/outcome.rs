@@ -3,7 +3,7 @@
 use super::{Action, Selection, UserError};
 use crate::model::HistoryError;
 
-/// Completed dispatch or a request for state still owned by the shell.
+/// Observable result of one editor request.
 #[derive(Debug, PartialEq, Eq)]
 #[must_use]
 pub enum Dispatch {
@@ -11,32 +11,27 @@ pub enum Dispatch {
     Unchanged,
     /// The editor changed at least one part of its state.
     Changed(Changes),
-    /// The core has made no change. The adapter must complete this request.
-    Pending(ShellRequest),
 }
 
-/// A tool or independent history operation awaiting execution by the shell.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ShellRequest {
-    /// Activate the pen tool.
-    ActivatePen,
-    /// Activate the select tool.
-    ActivateSelect,
-    /// Undo through the independent selection history.
-    UndoSelection,
-    /// Redo through the independent selection history.
-    RedoSelection,
+/// Editor interactions independent of document history.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct InteractionChanges {
+    /// Tool mode, edge mode, active path or select gesture changed.
+    pub tool: bool,
+    /// Selection undo or redo state changed.
+    pub selection_history: bool,
 }
 
-/// Net effects at the core boundary. No current model action moves the viewport.
-/// The shell still owns tool transitions and selection history.
+/// Observable effects of an editor request.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Changes {
     /// Ordered shapes differ, including geometry, style or identity.
     pub document: bool,
     /// A command was recorded, including in an open group, or the cursor moved.
     pub document_history: bool,
-    /// Previous selection when the selection changed, for independent undo.
+    /// Changes to gesture state and selection history.
+    pub interaction: InteractionChanges,
+    /// Selection before the first change in this request.
     pub previous_selection: Option<Selection>,
 }
 

@@ -20,7 +20,7 @@ impl EngineState {
             document_history: before.is_some(),
             document: before
                 .is_some_and(|shapes| shapes != self.document.iter_in_draw_order().as_slice()),
-            previous_selection: None,
+            ..Changes::default()
         };
         match result {
             Ok(()) if changes.document_history => Ok(Dispatch::Changed(changes)),

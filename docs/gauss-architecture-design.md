@@ -305,6 +305,8 @@ The struct contains:
 pub struct EngineState {
     pub document: Document,
     pub selection: Selection,
+    selection_history: SelectionHistory,
+    pub select_tool_state: SelectToolState,
     pub viewport: Viewport,
     pub tool_mode: ToolMode,
     pub edge_mode: EdgeMode,
@@ -313,7 +315,8 @@ pub struct EngineState {
     pub resize_anchor: ResizeAnchor,
     pub resources: ResourceStore,
     pub styles: StyleStore,
-    document_history: DocumentUndoHistory, // private; mutate via EngineState APIs
+    document_history: DocumentUndoHistory,
+    pub gauss_metadata_block: Option<String>,
 }
 ```
 
@@ -321,12 +324,16 @@ pub struct EngineState {
 `DocumentUndoHistory` in the model layer, backed by `undo_2`, and is now owned
 by `EngineState`. This keeps document state and document history in one engine
 boundary while preserving GPUI-independence. History depth is bounded by
-`keep_last()` with a configurable limit (default 500). Selection history
-remains in the view layer using `gpui_component::History` because it has
-different ownership and lifecycle requirements. This split was driven by
-[ADR-0002](adrs/adr-0002-undo-history-crate-selection.md) and the `undo_2`
-spike. `document_history` stays private and is mutated via explicit
-`EngineState` methods to keep the engine/view ownership boundary clear.
+`keep_last()` with a configurable limit (default 500). The document history
+decision in [ADR 0002](adrs/adr-0002-undo-history-crate-selection.md) remains
+intact. [ADR 0007](adrs/adr-0007-move-selection-history-into-the-editor-core.md)
+proposes the selection ownership amendment implemented here. The private
+selection history records before and after snapshots independently. Each new
+recording trims the oldest undo entry at the 1,000-entry threshold and retains
+pending redo entries. Replay moves a transition between stacks without touching
+document history. `EngineState::open_document` installs decoded shapes,
+resources and metadata and clears both histories, the selection, drag state and
+active path. The file adapter calls it only after a successful import.
 
 **Model action dispatch.** GPUI bindings, toolbar history controls and
 AccessKit requests submit model actions to `EngineState::dispatch` in
@@ -340,14 +347,13 @@ Without a target it leaves history untouched. An insertion selects the new
 anchor using the same first segment as command preparation. Both operations
 replace the selection only after a successful edit.
 
-`Dispatch::Changed` reports ordered document content, document history and the
-previous selection independently. A selection transition gives the shell the
-snapshot it needs for independent undo. After an edit replaces the selection
-the shell also resets the select tool. `Dispatch::Unchanged` covers empty
-targets, repeated selections and exhausted history. Tool activation and
-selection replay return `Dispatch::Pending` until the shell executes the
-request. No current model action changes the viewport. The adapter owns
-notification, localization and presentation of errors.
+`Dispatch::Changed` reports document, selection, tool and history changes.
+`Changes::interaction` separates tool transitions from selection history
+movement. After deletion or insertion, the editor records the selection
+transition and resets the select tool. `Dispatch::Unchanged` covers empty
+targets, repeated selections and exhausted history. No current model action
+changes the viewport. The adapter owns notification, localization and
+presentation of errors.
 
 `DispatchError` distinguishes unsupported actions, preparation failures,
 application failures and history failures. The last two include surviving
@@ -355,7 +361,7 @@ changes. A failed forward command does not record an inverse. Its effects on
 the document depend on the command. The dispatcher checks target counts, shape
 order or anchor counts for multi-step edits. Segment changes validate all
 targets first and insertion makes one replacement. These observations belong to
-dispatch and apply only to freshly prepared model actions.
+dispatch and apply to freshly prepared actions and emitted tool commands.
 
 Document history reports when a non-empty replay batch advances the cursor,
 before applying the batch. An open group blocks replay before that point. Any
@@ -695,27 +701,28 @@ Tools do not directly mutate state. Instead, they emit `ToolCommand` outputs:
 
 Implementation status (roadmap 0.5.1 to 0.5.3):
 
-- `crates/gauss-core/src/model/tool.rs` now defines the Tool FSM contract via
-  `Tool`, `ToolInputEvent`, `ToolCommand`, and `ToolTransition`.
+- `crates/gauss-core/src/model/tool/mod.rs` now defines the Tool FSM contract
+  via `Tool`, `ToolInputEvent`, `ToolCommand`, and `ToolTransition`.
 - `ToolModeFsm` provides deterministic Draw/Manipulate transition behaviour and
   emits command outputs.
-- `Phase0Shell` applies emitted `ToolCommand` values in one place via
-  `handle_tool_input_event` and `apply_tool_commands`, keeping UI handlers free
-  of direct tool-state mutation.
+- `EngineState::handle_tool_input_event` routes input snapshots to the mode,
+  pen or select machine. `EngineState::apply_tool_commands` applies output in
+  order, stopping at the first failure and reporting earlier effects. Both
+  entry points return the same typed outcomes as action dispatch. Hover cache
+  invalidation, focus and painting stay in the shell.
 - `PenTool` draw-click transitions now live in
-  `crates/gauss-core/src/model/tool.rs` as a dedicated FSM that implements
+  `crates/gauss-core/src/model/tool/mod.rs` as a dedicated FSM that implements
   `Tool`.
 - Pen geometry operations used by draw-click transitions are extracted to
   `crates/gauss-core/src/model/pen_geometry.rs` so the behaviour is
   GPUI-independent and directly unit-testable.
-- `Phase0Shell` remains an adapter: it snapshots click context into
-  `PenToolClickInput`, executes `PenTool::transition`, and applies emitted
-  `ToolCommand` outputs through `apply_tool_commands`.
+- `Phase0Shell` supplies click context through `PenToolClickInput`.
 - `SelectTool` now owns manipulate pointer transitions in
   `crates/gauss-core/src/model/select_tool/mod.rs` and emits `ToolCommand`
   values for selection updates, drag preview/restore, and drag commit.
-- `Phase0Shell` manipulate pointer handlers now build `SelectTool` input
-  snapshots and apply emitted commands centrally via `apply_tool_commands`.
+- `Phase0Shell` builds pointer input snapshots from hit tests and the
+  editor's select-tool state. The editor restores the preview before committing
+  a movement, leaving one undo entry per drag.
 - `SelectToolState` currently ships `Idle` and `Dragging` runtime paths, with
   `Marquee` and `Transforming` reserved as explicit no-op placeholders until
   later milestones activate those interactions.
@@ -1061,7 +1068,7 @@ errors take priority over all other file statuses (save/open errors); this
 precedence is verified by `file_status_line_precedence` in
 `src/ui/phase0_shell/view_tests.rs`.
 
-The same path covers `apply_tool_commands()` in
+The same path covers `present_dispatch()` in
 `src/ui/phase0_shell/tool_commands.rs`, which records errors from tool-driven
 `ApplyDocumentCommand` failures into `last_history_error`, and
 `apply_command()` in `draw/mod.rs`, which clears the error on successful edits
@@ -1070,10 +1077,10 @@ to provide a recovery path after a prior failure.
 The current approach has known limitations.  Because the status bar clears the
 error on the next successful command, a persistent replay failure (e.g.
 `UndoReplayFailed`) may be silently overwritten without the user taking any
-recovery action.  There is no programmatic hook for callers outside
-`Phase0Shell` to observe or react to history errors, and the typed
-`last_history_error_typed` field is not yet used to drive distinct UI
-affordances such as disabling undo/redo controls after a replay failure.
+recovery action.  Headless dispatch exposes a typed `DispatchError::History`
+failure. The shell does not yet use the typed `last_history_error_typed` field
+to drive distinct UI affordances such as disabling undo/redo controls after a
+replay failure.
 
 The preferred future direction is structured error propagation through the
 command bus so that subscribers — scripting, tests, future panels — can react

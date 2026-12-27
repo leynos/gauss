@@ -8,8 +8,7 @@
 //!
 //! This module is GPUI-independent for testability and scripting.
 //! Document history is owned here using `DocumentUndoHistory` (model layer,
-//! backed by `undo_2`); selection history remains in the UI layer using
-//! `gpui_component::History`.
+//! backed by `undo_2`). Selection history is independent of document history.
 //!
 //! # Examples
 //!
@@ -36,6 +35,7 @@ use crate::model::{
     PaintStyle,
     ResizeAnchor,
     Rgba,
+    SelectToolState,
     Selection,
     ShapeId,
     ToolMode,
@@ -43,6 +43,8 @@ use crate::model::{
     Viewport,
 };
 mod replay;
+mod selection_history;
+use selection_history::SelectionHistory;
 #[cfg(feature = "test-support")]
 mod test_history;
 
@@ -55,23 +57,14 @@ mod test_history;
 /// - **Resources**: shared gradients, patterns, symbols (future)
 /// - **Styles**: named style presets (future)
 ///
-/// This structure serves as the single source of truth for the editor,
-/// enabling consistent state access from UI, scripting, and tests.
-///
-/// # GPUI Independence
-///
-/// `EngineState` has no GPUI dependencies. This allows:
-///
-/// - Pure unit tests without GPUI context
-/// - Scripting access (`RustPython` integration)
-/// - Potential for multiple frontends
+/// The same editor state is available to headless tests, scripts and UI
+/// adapters without depending on GPUI.
 ///
 /// # History
 ///
 /// Document undo/redo history is owned here via `DocumentUndoHistory` in
-/// the model layer (backed by `undo_2`). Selection history remains in
-/// the view layer using `gpui_component::History`. See ADR-002 for
-/// rationale. History operations are intentionally explicit on `EngineState`
+/// the model layer (backed by `undo_2`). Independent selection history follows
+/// ADR 0007. History operations are intentionally explicit on `EngineState`
 /// to avoid exposing mutable history internals.
 ///
 /// `EngineState` intentionally does not implement `Clone`, `Debug`, or
@@ -82,6 +75,12 @@ pub struct EngineState {
 
     /// The current selection (shapes, anchors, handles, segments).
     pub selection: Selection,
+
+    /// Selection undo and redo move independently of document edits.
+    selection_history: SelectionHistory,
+
+    /// Active select-tool interaction, including drag preview state.
+    pub select_tool_state: SelectToolState,
 
     /// The viewport transform (pan and zoom).
     pub viewport: Viewport,
@@ -133,6 +132,8 @@ impl EngineState {
         Self {
             document: Document::new(),
             selection: Selection::empty(),
+            selection_history: SelectionHistory::default(),
+            select_tool_state: SelectToolState::Idle,
             viewport: Viewport::new(),
             tool_mode: ToolMode::default(),
             edge_mode: EdgeMode::default(),
