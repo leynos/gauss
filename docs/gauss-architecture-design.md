@@ -871,6 +871,20 @@ The command system provides:
   release builds, and Phase 0 surfaces undo/redo failures in the status line,
   so users see history drift immediately.
 
+Prepare and apply a command against the same document state. After an
+intervening edit, prepare again. An anchor insertion or path closure checks the
+full shape at the recorded index against its saved snapshot. Checking only the
+identifier would lose edits to that same shape. Undo checks the swapped
+snapshot for the same reason.
+
+A forward reorder represents one undo entry under ADR 0001. If a later move
+fails, the command reverses the successful prefix before returning the error.
+Each move preserves the length and changes only the order, so reversing the
+moves in sequence from the last successful one restores the original order
+without copying the geometry. A failed replacement or forward reorder thus
+preserves the document and both history stacks. Other command variants and
+grouped history replay have no general rollback guarantee.
+
 Commands should be small and composable:
 
 - `DeleteShapes` (implemented)

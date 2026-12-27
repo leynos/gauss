@@ -181,8 +181,10 @@ impl Command {
     /// # Errors
     ///
     /// Returns [`UserError`] if the command cannot be executed (e.g.,
-    /// referenced shapes do not exist). In practice, commands prepared via
-    /// [`crate::model::prepare_command`] should not fail during application.
+    /// referenced shapes do not exist). Apply prepared commands before any
+    /// intervening edits. Shape replacements reject a changed snapshot at
+    /// the saved index. A failed replacement or forward reorder leaves the
+    /// document unchanged. Other variants have no general rollback guarantee.
     ///
     /// # Examples
     ///

@@ -282,3 +282,57 @@ fn command_inverse_name_matches_after_apply() {
     let inverse = cmd.apply(&mut doc).expect("apply succeeded");
     assert_eq!(cmd.name(), inverse.name());
 }
+
+#[rstest]
+#[case::invalid_destination(2)]
+#[case::unexpected_occupant(1)]
+fn failed_reorder_preserves_document_and_redo(#[case] destination: usize) {
+    let doc = doc_with_shapes(vec![
+        shape_with_handles(shape_id(1)),
+        shape_with_handles(shape_id(2)),
+    ]);
+    let mut state = EngineState::with_document(doc.clone());
+    let first = ReorderOp {
+        shape_id: shape_id(1),
+        from_index: 0,
+        to_index: 1,
+    };
+    state
+        .apply_document_command(Command::Reorder {
+            operations: vec![first.clone()],
+        })
+        .expect("the first move must succeed in isolation");
+    state.undo_document().expect("seed a redo entry");
+    assert_eq!(state.document, doc, "undo must restore the starting order");
+
+    let second = ReorderOp {
+        shape_id: shape_id(1),
+        from_index: 0,
+        to_index: destination,
+    };
+    let error = state
+        .apply_document_command(Command::Reorder {
+            operations: vec![first, second],
+        })
+        .expect_err("the second operation must fail after the first move");
+    assert_eq!(
+        state.document, doc,
+        "failed reorder changed draw order after {error}"
+    );
+    assert!(
+        !state.can_undo_document(),
+        "failed reorder recorded an undo entry"
+    );
+    assert!(
+        state.can_redo_document(),
+        "failed reorder discarded the redo entry"
+    );
+    state
+        .redo_document()
+        .expect("original move remains replayable");
+    assert_eq!(
+        state.document.shape_id_at(1),
+        Some(shape_id(1)),
+        "redo must replay the original move"
+    );
+}
