@@ -86,23 +86,35 @@ impl Phase0Shell {
         // Resolve only the text each picker displays, so a missing loading
         // message cannot warn when its picker is already initialised.
         let stroke_picker = self.stroke_picker.as_ref().map(|state| {
-            ColorPicker::new(state).label(self.localize_or_key(&MessageId::style_stroke()))
+            let label = self.localize_or_key(&MessageId::style_stroke());
+            #[cfg(test)]
+            super::control_text::record("stroke", &label);
+            ColorPicker::new(state).label(label)
         });
         let fill_picker = self.fill_picker.as_ref().map(|state| {
-            ColorPicker::new(state).label(self.localize_or_key(&MessageId::style_fill()))
+            let label = self.localize_or_key(&MessageId::style_fill());
+            #[cfg(test)]
+            super::control_text::record("fill", &label);
+            ColorPicker::new(state).label(label)
         });
 
         let mut row = div().flex().items_center().gap_2();
         if let Some(picker) = stroke_picker {
             row = row.child(picker);
         } else {
-            row = row.child(self.localize_or_key(&MessageId::style_stroke_loading()));
+            let label = self.localize_or_key(&MessageId::style_stroke_loading());
+            #[cfg(test)]
+            super::control_text::record("stroke", &label);
+            row = row.child(label);
         }
 
         if let Some(picker) = fill_picker {
             row = row.child(picker);
         } else {
-            row = row.child(self.localize_or_key(&MessageId::style_fill_loading()));
+            let label = self.localize_or_key(&MessageId::style_fill_loading());
+            #[cfg(test)]
+            super::control_text::record("fill", &label);
+            row = row.child(label);
         }
 
         row

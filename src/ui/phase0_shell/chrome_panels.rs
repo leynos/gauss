@@ -15,6 +15,9 @@ impl Phase0Shell {
     /// The header contains the localised document title placeholder,
     /// alignment controls, zoom controls, snap control, and zoom ratio label.
     pub(super) fn document_header(&self) -> impl gpui::IntoElement {
+        let title = self.localize_or_key(&MessageId::doc_untitled());
+        #[cfg(test)]
+        super::control_text::record("title", &title);
         div()
             .flex()
             .items_center()
@@ -25,11 +28,7 @@ impl Phase0Shell {
             .border_b_1()
             .border_color(chrome_border())
             .text_color(chrome_text())
-            .child(
-                div()
-                    .text_sm()
-                    .child(self.localize_or_key(&MessageId::doc_untitled())),
-            )
+            .child(div().text_sm().child(title))
             .child(self.alignment_buttons())
     }
 

@@ -673,6 +673,13 @@ compilation, so the typed lookup and both fallbacks are exercised against a
 catalogue the test controls. The tests live in
 `src/ui/phase0_shell/view_tests/localization.rs`.
 
+GPUI hides the children of constructed elements. Shell unit tests use
+`control_text::capture` around one synchronous chrome or picker build to
+observe the label or tooltip passed to each widget. Record the final text at
+the widget boundary alongside its control identifier. Keep observation out of
+catalogue lookup so resolving an unrelated message cannot satisfy a test. The
+observer exists only in unit tests and resets when the build ends.
+
 ## The build standard
 
 Development, test, lint, and typecheck builds use the `mold` linker on Linux;

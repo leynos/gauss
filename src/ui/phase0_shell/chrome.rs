@@ -110,6 +110,9 @@ impl Phase0Shell {
         is_maximized: bool,
         cx: &mut Context<Self>,
     ) -> impl gpui::IntoElement {
+        let recent = self.localize_or_key(&MessageId::chrome_titlebar_recent());
+        #[cfg(test)]
+        super::control_text::record("recent", &recent);
         let mut el = div()
             .id("titlebar-drag-region")
             .debug_selector(|| "#titlebar-drag-region".to_owned())
@@ -121,7 +124,7 @@ impl Phase0Shell {
                 div()
                     .text_sm()
                     .text_color(chrome_muted_text())
-                    .child(self.localize_or_key(&MessageId::chrome_titlebar_recent())),
+                    .child(recent),
             )
             // Double-click to toggle maximize/restore
             .on_click(cx.listener(

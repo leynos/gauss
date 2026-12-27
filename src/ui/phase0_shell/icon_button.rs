@@ -81,7 +81,9 @@ where
 {
     let mut button = icon_button_base(id, state).child(icon_element(icon, ICON_SIZE));
     if let Some(text) = tooltip {
-        let tooltip_text = text.into();
+        let tooltip_text: SharedString = text.into();
+        #[cfg(test)]
+        super::control_text::record(id, &tooltip_text);
         button =
             button.tooltip(move |window, cx| Tooltip::new(tooltip_text.clone()).build(window, cx));
     }
