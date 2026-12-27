@@ -8,7 +8,6 @@ mod a11y_service;
 pub mod accessibility;
 
 mod action_dispatch;
-mod anchor_edit;
 mod canvas_view;
 mod chrome;
 mod chrome_palette;
@@ -19,10 +18,7 @@ mod i18n_helpers;
 mod icon_button;
 mod input;
 mod manipulate;
-mod reorder;
 mod resize_border;
-mod segment_toggle;
-mod selection_edit;
 mod selection_history;
 mod style_controls;
 #[cfg(any(test, feature = "test-support", coverage, coverage_nightly))]

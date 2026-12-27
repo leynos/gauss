@@ -246,8 +246,7 @@ impl Phase0Shell {
         if can_undo {
             undo_button =
                 undo_button.on_click(cx.listener(|shell: &mut Self, _event, _window, view_cx| {
-                    shell.undo_document();
-                    view_cx.notify();
+                    shell.execute_model_action(crate::model::Action::Undo, view_cx);
                 }));
         }
 
@@ -260,8 +259,7 @@ impl Phase0Shell {
         if can_redo {
             redo_button =
                 redo_button.on_click(cx.listener(|shell: &mut Self, _event, _window, view_cx| {
-                    shell.redo_document();
-                    view_cx.notify();
+                    shell.execute_model_action(crate::model::Action::Redo, view_cx);
                 }));
         }
 

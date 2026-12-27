@@ -165,7 +165,9 @@ impl Phase0Shell {
     /// established before the test sends synthetic key events. This helper
     /// allows tests to set the tool mode explicitly without relying on
     /// `Escape` dispatch.
-    pub fn enter_manipulate_mode_for_tests(&mut self) { let _ = self.activate_select_tool(); }
+    pub fn enter_manipulate_mode_for_tests(&mut self) {
+        self.apply_model_action(crate::model::Action::ActivateSelectTool);
+    }
 
     /// Set the tool mode directly for tests.
     ///
@@ -320,13 +322,17 @@ impl Phase0Shell {
     ///
     /// This exercises the full error propagation path through
     /// `apply_history_operation` → `apply_history_group`.
-    pub fn undo_document_for_tests(&mut self) { self.undo_document(); }
+    pub fn undo_document_for_tests(&mut self) {
+        self.apply_model_action(crate::model::Action::Undo);
+    }
 
     /// Trigger a redo operation through the shell's history system.
     ///
     /// This exercises the full error propagation path through
     /// `apply_history_operation` → `apply_history_group`.
-    pub fn redo_document_for_tests(&mut self) { self.redo_document(); }
+    pub fn redo_document_for_tests(&mut self) {
+        self.apply_model_action(crate::model::Action::Redo);
+    }
 
     /// Return the number of realised entries in the document undo history.
     ///

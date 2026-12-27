@@ -21,7 +21,7 @@ use super::{
     window_controls,
 };
 use crate::{
-    model::Action as GaussAction,
+    model::{Action as GaussAction, Dispatch, SelectToolState},
     ui::action_bridge::{
         GpuiActivatePenTool,
         GpuiActivateSelectTool,
@@ -58,133 +58,55 @@ macro_rules! bind_gpui_model_actions {
 }
 
 impl Phase0Shell {
-    /// Execute an action that may change selection state.
-    fn execute_selection_action(&mut self, action: GaussAction, cx: &mut gpui::Context<Self>) {
-        let changed = match action {
-            GaussAction::InsertAnchorOnSegment => self.insert_anchor_on_selected_segment(),
-            GaussAction::DeleteSelectedAnchors => self.delete_selected_anchors(),
-            GaussAction::RaiseSelection => self.raise_selected_shapes(),
-            GaussAction::LowerSelection => self.lower_selected_shapes(),
-            GaussAction::ToggleSegmentKind => self.toggle_selected_segments_kind(),
-            _ => false,
-        };
-        if changed {
-            cx.notify();
-        }
-    }
-
-    /// Route a model action to the handler for its category.
-    ///
-    /// Style and transform actions are reported as unsupported until the
-    /// command system supports them; unknown variants are reported as
-    /// unhandled rather than silently dropped.
+    /// Both GPUI bindings and AccessKit requests enter the same headless dispatcher.
     pub(super) fn execute_model_action(
         &mut self,
         action: GaussAction,
         cx: &mut gpui::Context<Self>,
     ) {
-        match action {
-            // Selection actions
-            GaussAction::SelectAll => self.select_all(cx),
-            GaussAction::DeselectAll => self.deselect_all(cx),
-            GaussAction::DeleteSelection => self.execute_delete_selection(cx),
-            GaussAction::InsertAnchorOnSegment
-            | GaussAction::DeleteSelectedAnchors
-            | GaussAction::RaiseSelection
-            | GaussAction::LowerSelection
-            | GaussAction::ToggleSegmentKind => self.execute_selection_action(action, cx),
-            // Tool actions
-            GaussAction::ActivatePenTool | GaussAction::ActivateSelectTool => {
-                self.execute_tool_action(action, cx);
-            }
-            // History actions
-            GaussAction::Undo
-            | GaussAction::Redo
-            | GaussAction::SelectionUndo
-            | GaussAction::SelectionRedo => self.execute_history_action(action, cx),
-            // Style and Transform actions - not yet implemented, report as unsupported
-            unsupported_action @ (GaussAction::SetStrokeColour(_)
-            | GaussAction::SetStrokeWidth(_)
-            | GaussAction::SetStrokeOpacity(_)
-            | GaussAction::SetFillColour(_)
-            | GaussAction::SetFillOpacity(_)
-            | GaussAction::ToggleNoFill
-            | GaussAction::SetObjectPosition(_)
-            | GaussAction::SetObjectSize(_)
-            | GaussAction::SetObjectRotation(_)) => {
-                // TODO: Implement style/transform actions when command system supports them
-                // For now, report as unsupported so callers receive an error
-                self.report_error(format!("unsupported action: {unsupported_action:?}"));
-                cx.notify();
-            }
-            // Wildcard arm for future non_exhaustive variants
-            _ => {
-                // New action variants are handled here until explicitly implemented
-                debug_assert!(false, "unhandled action variant: {action:?}");
-                log::warn!("unhandled action variant: {action:?}");
-                // Error is propagated via shell state for observable handling
-                self.report_error(format!("unhandled action variant: {action:?}"));
-                cx.notify();
-            }
-        }
-    }
-
-    /// Delete the current shape selection, or the selected anchors when no
-    /// shape is selected.
-    fn execute_delete_selection(&mut self, cx: &mut gpui::Context<Self>) {
-        let has_shape_selection = self.state.selection.selected_shapes().next().is_some();
-        let did_change = if has_shape_selection {
-            self.delete_selected_shapes()
-        } else {
-            self.delete_selected_anchors()
-        };
-        if did_change {
+        if self.apply_model_action(action) {
             cx.notify();
         }
     }
 
-    /// Activate the tool named by `action`.
-    ///
-    /// Notifies the view when the tool actually changes; the unreachable arm
-    /// guards callers that pass a non-tool action.
-    fn execute_tool_action(&mut self, action: GaussAction, cx: &mut gpui::Context<Self>) {
+    /// Return whether the adapter should refresh after consuming the core result.
+    pub(super) fn apply_model_action(&mut self, action: GaussAction) -> bool {
+        let outcome = match self.state.dispatch(action) {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                log::error!("model action {action:?} failed: {error}");
+                return false;
+            }
+        };
+        match outcome {
+            Dispatch::Unchanged => return false,
+            Dispatch::Selected(previous) => {
+                self.record_selection_change(previous, self.state.selection.clone());
+            }
+            Dispatch::Edited(previous) => {
+                self.last_history_error = None;
+                self.last_history_error_typed = None;
+                if let Some(selection) = previous {
+                    self.record_selection_change(selection, self.state.selection.clone());
+                    self.select_tool_state = SelectToolState::Idle;
+                }
+            }
+            Dispatch::Replayed(result) => self.handle_history_result(result),
+            Dispatch::ActivatePen => {
+                return self.tool_changed(|shell| shell.activate_draw_tool(None));
+            }
+            Dispatch::ActivateSelect => return self.tool_changed(Self::activate_select_tool),
+            Dispatch::UndoSelection => self.undo_selection(),
+            Dispatch::RedoSelection => self.redo_selection(),
+            Dispatch::Unsupported => self.report_error(format!("unsupported action: {action:?}")),
+        }
+        true
+    }
+
+    /// A failed tool switch can change the displayed history error alone.
+    fn tool_changed(&mut self, activate: impl FnOnce(&mut Self) -> bool) -> bool {
         let error_before = self.last_history_error.clone();
-        let did_change = match action {
-            GaussAction::ActivatePenTool => self.activate_draw_tool(None),
-            GaussAction::ActivateSelectTool => self.activate_select_tool(),
-            #[expect(
-                clippy::unreachable,
-                reason = "wildcard arm must panic in all builds when a non-tool action is \
-                          dispatched"
-            )]
-            _ => {
-                unreachable!("execute_tool_action called with non-tool action: {action:?}")
-            }
-        };
-        if did_change || self.last_history_error != error_before {
-            cx.notify();
-        }
-    }
-
-    /// Apply the undo or redo action named by `action` and notify the view.
-    ///
-    /// The unreachable arm guards callers that pass a non-history action.
-    fn execute_history_action(&mut self, action: GaussAction, cx: &mut gpui::Context<Self>) {
-        match action {
-            GaussAction::Undo => self.undo_document(),
-            GaussAction::Redo => self.redo_document(),
-            GaussAction::SelectionUndo => self.undo_selection(),
-            GaussAction::SelectionRedo => self.redo_selection(),
-            #[expect(
-                clippy::unreachable,
-                reason = "wildcard arm must panic in all builds when a non-history action is \
-                          dispatched"
-            )]
-            _ => {
-                unreachable!("execute_history_action called with non-history action: {action:?}")
-            }
-        }
-        cx.notify();
+        activate(self) || self.last_history_error != error_before
     }
 
     /// Apply a window-control action to the platform window.

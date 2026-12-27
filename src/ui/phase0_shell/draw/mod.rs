@@ -105,7 +105,7 @@ impl Phase0Shell {
     }
 
     /// Record or clear the last history error from an undo or redo result.
-    fn handle_history_result(&mut self, result: Result<(), crate::model::HistoryError>) {
+    pub(super) fn handle_history_result(&mut self, result: Result<(), crate::model::HistoryError>) {
         match result {
             Ok(()) => {
                 self.last_history_error = None;
@@ -117,17 +117,5 @@ impl Phase0Shell {
                 self.last_history_error_typed = Some(error);
             }
         }
-    }
-
-    /// Undo the most recent document edit, recording any failure.
-    pub(super) fn undo_document(&mut self) {
-        let result = self.state.undo_document();
-        self.handle_history_result(result);
-    }
-
-    /// Redo the most recently undone document edit, recording any failure.
-    pub(super) fn redo_document(&mut self) {
-        let result = self.state.redo_document();
-        self.handle_history_result(result);
     }
 }

@@ -1,7 +1,7 @@
 //! Anchor insertion preparation and segment splitting.
 
 use super::super::{Command, error::UserError, types::ShapeReplacement};
-use crate::model::{Anchor, EngineState, SegmentKind, SelItem, Shape, Vec2};
+use crate::model::{Anchor, EngineState, SegmentKind, Shape, Vec2};
 
 /// Prepare an insertion command while retaining both shapes for undo.
 /// A selected segment yields a command whose inverse restores its original path.
@@ -12,27 +12,20 @@ pub(in crate::model::command) fn prepare_insert_anchor_on_segment(
         return Err(UserError::EmptySelection);
     }
 
-    // Find selected segment
-    let seg_selection = state
-        .selection
-        .items
-        .iter()
-        .find(|item| matches!(item, SelItem::Segment { .. }));
-
-    let Some(SelItem::Segment { shape, seg }) = seg_selection else {
+    let Some((shape, seg)) = state.selection.first_segment() else {
         return Err(UserError::InvalidOperation("No segment selected".into()));
     };
 
-    let Some(shape_index) = state.document.find_index(*shape) else {
-        return Err(UserError::ShapeNotFound(*shape));
+    let Some(shape_index) = state.document.find_index(shape) else {
+        return Err(UserError::ShapeNotFound(shape));
     };
 
     let Some(old_shape) = state.document.shape_at(shape_index).cloned() else {
-        return Err(UserError::ShapeNotFound(*shape));
+        return Err(UserError::ShapeNotFound(shape));
     };
 
     // Create new shape with inserted anchor
-    let Some(new_shape) = insert_anchor_into_shape(&old_shape, *seg) else {
+    let Some(new_shape) = insert_anchor_into_shape(&old_shape, seg) else {
         return Err(UserError::InvalidOperation(
             "Cannot insert anchor on segment".into(),
         ));

@@ -14,7 +14,7 @@ use gpui::{
 };
 
 use super::Phase0Shell;
-use crate::model::{SelItem, Selection, ToolInputEvent};
+use crate::model::{Action, ToolInputEvent};
 
 /// Key actions handled directly by the Phase 0 shell.
 ///
@@ -101,26 +101,13 @@ impl Phase0Shell {
         direction: NavigationDirection,
         modifiers: Modifiers,
     ) -> bool {
-        let use_selection_history = modifiers.shift;
-
-        match (direction, use_selection_history) {
-            (NavigationDirection::Back, true) => {
-                self.undo_selection();
-                true
-            }
-            (NavigationDirection::Back, false) => {
-                self.undo_document();
-                true
-            }
-            (NavigationDirection::Forward, true) => {
-                self.redo_selection();
-                true
-            }
-            (NavigationDirection::Forward, false) => {
-                self.redo_document();
-                true
-            }
-        }
+        let action = match (direction, modifiers.shift) {
+            (NavigationDirection::Back, true) => Action::SelectionUndo,
+            (NavigationDirection::Back, false) => Action::Undo,
+            (NavigationDirection::Forward, true) => Action::SelectionRedo,
+            (NavigationDirection::Forward, false) => Action::Redo,
+        };
+        self.apply_model_action(action)
     }
 
     /// Run a shell-local key action and report whether the caller should
@@ -139,33 +126,6 @@ impl Phase0Shell {
     /// Report an escape press to the tool and notify when it changed state.
     fn handle_escape(&mut self, cx: &mut Context<Self>) {
         if self.handle_tool_input_event(ToolInputEvent::EscapePressed) {
-            cx.notify();
-        }
-    }
-
-    /// Select all shapes in the document.
-    pub(super) fn select_all(&mut self, cx: &mut Context<Self>) {
-        let all_shapes: Vec<SelItem> = self
-            .state
-            .document
-            .iter_in_draw_order()
-            .map(|shape| SelItem::Shape(shape.id))
-            .collect();
-
-        self.apply_selection_change(Selection { items: all_shapes }, cx);
-    }
-
-    /// Clear the current selection.
-    pub(super) fn deselect_all(&mut self, cx: &mut Context<Self>) {
-        self.apply_selection_change(Selection::empty(), cx);
-    }
-
-    /// Apply a selection change, recording it in history if different from current.
-    fn apply_selection_change(&mut self, new_selection: Selection, cx: &mut Context<Self>) {
-        if new_selection != self.state.selection {
-            let previous = self.state.selection.clone();
-            self.record_selection_change(previous, new_selection.clone());
-            self.state.selection = new_selection;
             cx.notify();
         }
     }
