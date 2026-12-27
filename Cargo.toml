@@ -86,7 +86,7 @@ unknown_lints = "deny"
 renamed_and_removed_lints = "deny"
 unsafe_code = "forbid"
 missing_docs = "deny"
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)", "cfg(coverage_nightly)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)", "cfg(coverage_nightly)", "cfg(kani)"] }
 
 [workspace.lints.rustdoc]
 missing_crate_level_docs = "deny"

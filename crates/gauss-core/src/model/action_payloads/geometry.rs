@@ -1,6 +1,6 @@
 //! Geometry types for action payloads.
 
-use super::float::normalize_float;
+use super::float::non_negative_length;
 
 /// 2D point in document coordinates.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -74,16 +74,10 @@ impl Size {
     /// Returns `None` if either dimension is not finite or is negative.
     #[must_use]
     pub const fn new(d: Dimensions) -> Option<Self> {
-        if !d.width.is_finite() || !d.height.is_finite() {
-            return None;
+        match (non_negative_length(d.width), non_negative_length(d.height)) {
+            (Some(width), Some(height)) => Some(Self { width, height }),
+            _ => None,
         }
-        if d.width < 0.0 || d.height < 0.0 {
-            return None;
-        }
-        Some(Self {
-            width: normalize_float(d.width),
-            height: normalize_float(d.height),
-        })
     }
 
     /// Return the width.

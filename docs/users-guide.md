@@ -192,6 +192,13 @@ lost through undo/redo branching.
 
 ## SVG Resource Definitions
 
+SVG import accepts negative coordinates and zero lengths. Negative stroke
+widths and gradient radii, non-finite numbers, and gradient offsets outside 0
+to 1 (0% to 100%) now fail import. Older versions could retain these values.
+Correct the source values before opening such files. Gauss rejects values
+outside these ranges without clipping. Missing stroke width defaults to one
+document unit, radius to 0.5, offset to zero, and opacity to fully opaque.
+
 Gauss now preserves shared SVG resource definitions in `<defs>` when opening
 and saving files.
 

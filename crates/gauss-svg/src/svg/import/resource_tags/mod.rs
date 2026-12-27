@@ -99,7 +99,10 @@ fn parse_radial_gradients(
             attribute_value(block_content, AttributeName::new("cy")),
             0.5,
         )?;
-        let r = parse_optional_f32(attribute_value(block_content, AttributeName::new("r")), 0.5)?;
+        let radius =
+            parse_optional_f32(attribute_value(block_content, AttributeName::new("r")), 0.5)?;
+        let r = crate::model::action::non_negative_length(radius)
+            .ok_or(SvgImportError::InvalidNumber)?;
         let fx = parse_optional_f32(attribute_value(block_content, AttributeName::new("fx")), cx)?;
         let fy = parse_optional_f32(attribute_value(block_content, AttributeName::new("fy")), cy)?;
         let focal = if (fx - cx).abs() <= f32::EPSILON && (fy - cy).abs() <= f32::EPSILON {
@@ -211,7 +214,9 @@ pub(super) fn attribute_value(tag: SvgContent<'_>, name: AttributeName<'_>) -> O
 fn parse_optional_f32(value: Option<String>, default: f32) -> Result<f32, SvgImportError> {
     value.map_or(Ok(default), |raw| {
         raw.parse::<f32>()
-            .map_err(|_| SvgImportError::InvalidNumber)
+            .ok()
+            .and_then(crate::model::action::finite_scalar)
+            .ok_or(SvgImportError::InvalidNumber)
     })
 }
 

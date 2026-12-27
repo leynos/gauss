@@ -145,9 +145,10 @@ fn flush_number(
         return Ok(());
     }
 
-    let value = number_buf
+    let raw = number_buf
         .parse::<f32>()
         .map_err(|_| SvgImportError::InvalidPathData)?;
+    let value = crate::model::action::finite_scalar(raw).ok_or(SvgImportError::InvalidPathData)?;
     tokens.push(PathToken::Number(value));
     number_buf.clear();
     Ok(())

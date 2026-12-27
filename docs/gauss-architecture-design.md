@@ -1142,6 +1142,16 @@ ______________________________________________________________________
 
 ### 10.1 Canonical format: SVG (+ optional Gauss metadata)
 
+The core action payload constructors own numeric admission. Path tokens,
+gradient endpoints, centres and focal points use `finite_scalar`, which also
+normalizes signed zero for bitwise hashing. Size components, radial radii and
+`StrokeWidth` reuse `non_negative_length`. SVG stroke attributes use
+`StrokeWidth` directly. Gradient offsets and opacity use `UnitF32` after any
+offset percentage conversion. The SVG adapter owns syntax, defaults, error
+categories and rounding to byte alpha. It rejects invalid numbers without
+clipping. These checks cover import and action construction. Raw model fields
+can still be set directly by other callers.
+
 Goal: **always produce valid SVG**.
 
 Gauss-specific metadata should be stored in **namespaced attributes** or within

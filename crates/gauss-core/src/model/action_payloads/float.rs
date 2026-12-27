@@ -8,13 +8,36 @@ use thiserror::Error;
 #[inline]
 pub const fn normalize_float(value: f32) -> f32 { if value == 0.0 { 0.0 } else { value } }
 
+/// Validate a document scalar, preserving negative coordinates.
+///
+/// For example, `finite_scalar(-0.0)` returns positive zero and infinity fails.
+#[must_use]
+pub const fn finite_scalar(value: f32) -> Option<f32> {
+    if value.is_finite() {
+        Some(normalize_float(value))
+    } else {
+        None
+    }
+}
+
+/// Validate a length in document units, including zero.
+///
+/// For example, `non_negative_length(-1.0)` returns `None`.
+#[must_use]
+pub const fn non_negative_length(value: f32) -> Option<f32> {
+    if value < 0.0 {
+        None
+    } else {
+        finite_scalar(value)
+    }
+}
+
 /// Helper to validate and normalize a pair of finite f32 values.
 #[inline]
 pub(crate) const fn new_pair(x: f32, y: f32) -> Option<(f32, f32)> {
-    if x.is_finite() && y.is_finite() {
-        Some((normalize_float(x), normalize_float(y)))
-    } else {
-        None
+    match (finite_scalar(x), finite_scalar(y)) {
+        (Some(nx), Some(ny)) => Some((nx, ny)),
+        _ => None,
     }
 }
 
@@ -56,14 +79,12 @@ impl UnitF32 {
 impl TryFrom<f32> for UnitF32 {
     type Error = UnitF32Error;
 
-    fn try_from(v: f32) -> Result<Self, Self::Error> {
-        if !v.is_finite() {
-            return Err(UnitF32Error::NonFinite);
-        }
+    fn try_from(raw: f32) -> Result<Self, Self::Error> {
+        let v = finite_scalar(raw).ok_or(UnitF32Error::NonFinite)?;
         if !(0.0..=1.0).contains(&v) {
             return Err(UnitF32Error::OutOfRange);
         }
-        Ok(Self(normalize_float(v)))
+        Ok(Self(v))
     }
 }
 
