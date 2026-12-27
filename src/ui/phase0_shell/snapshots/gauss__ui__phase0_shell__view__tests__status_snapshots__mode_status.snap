@@ -1,0 +1,8 @@
+---
+source: src/ui/phase0_shell/status_snapshots.rs
+expression: lines
+---
+Mode: Draw (Line)
+Mode: Draw (Bezier (auto))
+Mode: Manipulate
+Mode: Manipulate [MAX]

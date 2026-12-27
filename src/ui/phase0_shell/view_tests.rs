@@ -26,6 +26,8 @@ use crate::model::{Command, ShapeId, ShapeMovement, ToolCommand, Vec2};
 // explicitly rather than relying on directory inference.
 #[path = "view_tests/localization.rs"]
 mod localization;
+#[path = "status_snapshots.rs"]
+mod status_snapshots;
 
 /// Helper to set up a shell, configure it via a closure, and read `file_status_line()`.
 ///
