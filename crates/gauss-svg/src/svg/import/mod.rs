@@ -16,6 +16,9 @@ use crate::{
     svg::{metadata, metadata::NamespacePolicyError},
 };
 
+pub(super) mod budget;
+use budget::Budget;
+pub use budget::ImportUnit;
 mod drawable;
 mod gauss_attrs;
 mod path_data;
@@ -38,6 +41,8 @@ pub struct ImportedSvg {
 pub enum SvgImportError {
     /// Source bytes exceeded the inclusive native document limit.
     SourceTooLarge,
+    /// The document would exceed a structural or retained-content limit.
+    LimitExceeded(ImportUnit),
     /// The input did not contain valid UTF-8 XML-like data we can parse.
     MalformedSvg,
     /// A `<path>` element was missing its required `d` attribute.
@@ -70,6 +75,7 @@ impl fmt::Display for SvgImportError {
                 "SVG source exceeds {} bytes",
                 super::source::MAX_SOURCE_BYTES
             ),
+            Self::LimitExceeded(unit) => write!(f, "SVG import limit exceeded for {unit}"),
             Self::MalformedSvg => write!(f, "malformed SVG"),
             Self::MissingPathData => write!(f, "missing path data attribute"),
             Self::UnsupportedPathCommand(cmd) => write!(f, "unsupported path command: {cmd}"),
@@ -102,7 +108,8 @@ impl Error for SvgImportError {}
 /// # Errors
 ///
 /// Returns an [`SvgImportError`] for malformed SVG, unsupported commands, or
-/// unsupported/invalid style attributes.
+/// unsupported/invalid style attributes. A structural refusal identifies the
+/// exhausted [`ImportUnit`] in [`SvgImportError::LimitExceeded`].
 pub fn import_svg(svg: &str) -> Result<Document, SvgImportError> {
     import_svg_with_resources(svg).map(|imported| imported.document)
 }
@@ -112,17 +119,23 @@ pub fn import_svg(svg: &str) -> Result<Document, SvgImportError> {
 /// # Errors
 ///
 /// Returns an [`SvgImportError`] for malformed SVG, unsupported commands, or
-/// invalid references to resources.
+/// invalid references to resources. A structural refusal identifies the
+/// exhausted [`ImportUnit`] in [`SvgImportError::LimitExceeded`].
 pub fn import_svg_with_resources(svg: &str) -> Result<ImportedSvg, SvgImportError> {
+    import_with_budget(svg, &mut Budget::default())
+}
+
+/// Share the same counters across all readers of the validated tree.
+fn import_with_budget(svg: &str, budget: &mut Budget) -> Result<ImportedSvg, SvgImportError> {
     super::source::check_source_size(svg.len())?;
     let xml = metadata::parse_validated(svg).map_err(map_namespace_policy_error)?;
     let mut resources = crate::model::ResourceStore::new();
-    resource_tags::parse_resources(xml.root_element(), &mut resources)?;
-    let gauss_metadata_block = gauss_attrs::extract_metadata_block(&xml);
+    resource_tags::parse_resources(xml.root_element(), &mut resources, budget)?;
+    let gauss_metadata_block = gauss_attrs::extract_metadata_block(&xml, budget)?;
     let mut doc = Document::new();
     let paths = drawable::paths(xml.descendants(), classify_node);
     for (index, node) in paths.enumerate() {
-        doc.append_shape(parse_shape_from_tag(node, index, &resources)?);
+        doc.append_shape(parse_shape_from_tag(node, index, &resources, budget)?);
     }
 
     Ok(ImportedSvg {
@@ -142,8 +155,9 @@ fn parse_shape_from_tag(
     tag_content: roxmltree::Node<'_, '_>,
     index: usize,
     resources: &crate::model::ResourceStore,
+    budget: &mut Budget,
 ) -> Result<Shape, SvgImportError> {
-    let gauss_meta = gauss_attrs::extract_gauss_metadata_from_node(tag_content);
+    let gauss_meta = gauss_attrs::extract_gauss_metadata_from_node(tag_content, budget)?;
     let d = resource_tags::attribute_value(tag_content, resource_tags::AttributeName::from("d"))
         .ok_or(SvgImportError::MissingPathData)?;
 
@@ -175,7 +189,7 @@ fn parse_shape_from_tag(
     .transpose()?
     .unwrap_or(1.0);
 
-    let path = path_data::parse_path_data(d)?;
+    let path = path_data::parse_path_data_with(d, |items| budget.path_items(items))?;
     let style = PaintStyle::new_with_paint(stroke, stroke_width, fill);
 
     let shape_id = gauss_meta
@@ -201,16 +215,15 @@ fn parse_shape_from_tag(
 /// Preserve original XML spelling, including comments and entity references.
 ///
 /// For example, an empty metadata element gives an empty string.
-fn inner_xml(node: roxmltree::Node<'_, '_>) -> String {
+fn inner_xml<'a>(node: roxmltree::Node<'a, '_>) -> &'a str {
     let Some(first) = node.first_child() else {
-        return String::new();
+        return "";
     };
     let last = node.last_child().unwrap_or(first);
     node.document()
         .input_text()
         .get(first.range().start..last.range().end)
         .unwrap_or_default()
-        .to_owned()
 }
 
 /// Map each namespace preflight failure to its import error counterpart.
@@ -221,6 +234,9 @@ fn inner_xml(node: roxmltree::Node<'_, '_>) -> String {
 /// the distinction between malformed XML and a missing declaration.
 fn map_namespace_policy_error(error: NamespacePolicyError) -> SvgImportError {
     match error {
+        NamespacePolicyError::NodeLimitExceeded => {
+            SvgImportError::LimitExceeded(ImportUnit::XmlNodes)
+        }
         NamespacePolicyError::InvalidXml => SvgImportError::MalformedSvg,
         NamespacePolicyError::InvalidGaussNamespaceBinding(found) => {
             SvgImportError::InvalidGaussNamespaceBinding(found)

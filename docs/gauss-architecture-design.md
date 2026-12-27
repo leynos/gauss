@@ -140,6 +140,52 @@ decision over all target-sized lengths and limits. The proof assumes a reader
 reports the shorter of the source length and the cap. Reader tests exercise
 short reads, interruption, and error propagation separately.
 
+#### SVG structure and retained content
+
+Both import entry points use one `import::budget::Budget` for the validated
+tree. `roxmltree` 0.21.2 checks `ParsingOptions::nodes_limit` on each append,
+including the synthetic root in the count. The parser scans the source to
+estimate initial node and attribute capacity before that check. Tokenization,
+attribute decoding, XML storage and namespace checks precede model admission.
+The limits bound retained units independently of allocation capacity.
+
+The six golden SVG fixtures contain at most two paths, eight path items and 112
+opaque bytes per file. The resource round-trip example in
+`import_tests/resources.rs` adds a gradient with two stops and a pattern. These
+are compatibility samples. The 100,000-path source workload motivates 131,072
+shapes, four XML nodes per shape on average (524,288 total) and eight path
+items per shape on average (1,048,576 total). A separate pool of 4,096
+definitions allows a gradient and pattern pair for 2,048 styles. The
+65,536-stop allowance permits sixteen stops per definition on average. These
+are global, inclusive limits. The opaque allowance is half the source ceiling
+(4 MiB), leaving room for markup in typical exports.
+
+`resource_tags` charges gradients, patterns and symbols before insertion. The
+paint reader charges each retained stop. `gauss_attrs` charges drawable shapes
+with their unknown Gauss attributes and reserves the metadata body before
+copying it. Pattern and symbol bodies and extra attributes are charged together
+with their definition. Raw inner XML uses the original UTF-8 bytes. Extra
+attributes use decoded local names and values. Recognized fields such as IDs,
+shape names and symbol view boxes are covered by source admission, outside the
+opaque count. Nested bodies count once per retained copy.
+
+`Counts::reserve` stages checked sums for all five counters before assigning
+any. Rejected reservations preserve the ledger. A failed import discards the
+whole candidate. Both public import functions report
+`SvgImportError::LimitExceeded(ImportUnit)`. Namespace validation exposes
+`NamespacePolicyError::NodeLimitExceeded` for the native parser limit. Callers
+with exhaustive matches must handle these new variants.
+
+Run `kani crates/gauss-svg/proofs/budget.rs` to compare production reservations
+with five independent wider-integer sums and check staged UTF-8 lengths. Run
+`verus --crate-type lib crates/gauss-svg/proofs/budget_sequence.rs` to prove
+prefix safety and preservation on rejection for every finite sequence of
+five-component natural-number requests starting within bounds. The field
+ordering in the Kani oracle corresponds to the Verus sequence by inspection.
+Neither proof covers XML allocation, callback placement or file publication.
+Importer properties and the failed-open scenario cover those integration
+boundaries where observable.
+
 ### 2.6 Platform abstraction at the edges
 
 All platform-specific behaviour (dialogs, clipboard, filesystem integration,
@@ -1267,12 +1313,11 @@ flowchart LR
 *Figure 10.1. A path is published only after the final command succeeds.*
 
 The importer owns admission through the `parse_path_data_with` callback. The
-default caller admits all items. A document budget can reserve one anchor for
-`M` and two items for `L` or `C` (an anchor and a segment). Handles are inline
-anchor fields. Closure changes flags and retains the last segment kind,
-defaulting to a line. No new item is charged for `Z`. Every check precedes the
-first geometry write, including the outgoing handle on the previous anchor. An
-error aborts the whole import.
+document budget reserves one anchor for `M` and two items for `L` or `C` (an
+anchor and a segment). Handles are inline anchor fields. Closure changes flags
+and retains the last segment kind, defaulting to a line. No new item is charged
+for `Z`. Every check precedes the first geometry write, including the outgoing
+handle on the previous anchor. An error aborts the whole import.
 
 A streaming `svgtypes` adapter would need a second grammar check because its
 iterator expands implicit commands and accepts exponents. The local scanner

@@ -3,7 +3,7 @@
 use roxmltree::Node;
 
 pub(super) use super::types::{AttributeName, TagName};
-use super::{SvgImportError, inner_xml};
+use super::{Budget, SvgImportError, inner_xml};
 use crate::model::{
     Gradient,
     GradientKind,
@@ -27,12 +27,12 @@ pub(super) use paint::parse_paint_with_opacity;
 pub(super) fn parse_resources(
     svg: Node<'_, '_>,
     resources: &mut ResourceStore,
+    budget: &mut Budget,
 ) -> Result<(), SvgImportError> {
-    parse_linear_gradients(svg, resources)?;
-    parse_radial_gradients(svg, resources)?;
-    parse_patterns(svg, resources);
-    parse_symbols(svg, resources);
-    Ok(())
+    parse_linear_gradients(svg, resources, budget)?;
+    parse_radial_gradients(svg, resources, budget)?;
+    parse_patterns(svg, resources, budget)?;
+    parse_symbols(svg, resources, budget)
 }
 
 /// Store each linear-gradient block with its parsed endpoints and stops.
@@ -43,8 +43,10 @@ pub(super) fn parse_resources(
 fn parse_linear_gradients(
     svg: Node<'_, '_>,
     resources: &mut ResourceStore,
+    budget: &mut Budget,
 ) -> Result<(), SvgImportError> {
     for block_content in elements(svg, TagName::new("linearGradient")) {
+        budget.object(super::budget::Owner::Resource(""), std::iter::empty())?;
         let id = attribute_value(block_content, AttributeName::new("id"))
             .unwrap_or_default()
             .to_owned();
@@ -64,7 +66,7 @@ fn parse_linear_gradients(
             attribute_value(block_content, AttributeName::new("y2")),
             0.0,
         )?;
-        let stops = parse_gradient_stops(block_content)?;
+        let stops = parse_gradient_stops(block_content, budget)?;
         let gradient = Gradient::new(
             id,
             GradientKind::Linear(LinearGradient::new(
@@ -87,8 +89,10 @@ fn parse_linear_gradients(
 fn parse_radial_gradients(
     svg: Node<'_, '_>,
     resources: &mut ResourceStore,
+    budget: &mut Budget,
 ) -> Result<(), SvgImportError> {
     for block_content in elements(svg, TagName::new("radialGradient")) {
+        budget.object(super::budget::Owner::Resource(""), std::iter::empty())?;
         let id = attribute_value(block_content, AttributeName::new("id"))
             .unwrap_or_default()
             .to_owned();
@@ -111,7 +115,7 @@ fn parse_radial_gradients(
         } else {
             Some(Vec2::new(fx, fy))
         };
-        let stops = parse_gradient_stops(block_content)?;
+        let stops = parse_gradient_stops(block_content, budget)?;
         let gradient = Gradient::new(
             id,
             GradientKind::Radial(RadialGradient::new(Vec2::new(cx, cy), r, focal, stops)),
@@ -125,11 +129,15 @@ fn parse_radial_gradients(
 ///
 /// For example, a pattern with `id="p"` and `data-kind="tile"` stores the
 /// body and `data-kind`; `id` is stored separately by the resource store.
-fn parse_patterns(svg: Node<'_, '_>, resources: &mut ResourceStore) {
+fn parse_patterns(
+    svg: Node<'_, '_>,
+    resources: &mut ResourceStore,
+    budget: &mut Budget,
+) -> Result<(), SvgImportError> {
     parse_resource_blocks(
         svg,
+        budget,
         TagName::new("pattern"),
-        &["id"],
         |id, body, extra_attributes, _block_content| {
             let _pattern_id = resources.insert_pattern(PatternResource::new_with_attributes(
                 id,
@@ -137,18 +145,22 @@ fn parse_patterns(svg: Node<'_, '_>, resources: &mut ResourceStore) {
                 extra_attributes,
             ));
         },
-    );
+    )
 }
 
 /// Store symbol blocks with their body, view box, and remaining attributes.
 ///
 /// For example, a symbol's `viewBox` is stored separately while attributes
 /// such as `data-kind` remain attached to the resource.
-fn parse_symbols(svg: Node<'_, '_>, resources: &mut ResourceStore) {
+fn parse_symbols(
+    svg: Node<'_, '_>,
+    resources: &mut ResourceStore,
+    budget: &mut Budget,
+) -> Result<(), SvgImportError> {
     parse_resource_blocks(
         svg,
+        budget,
         TagName::new("symbol"),
-        &["id", "viewBox"],
         |id, body, extra_attributes, block_content| {
             let view_box = attribute_value(block_content, AttributeName::new("viewBox"))
                 .map(ToOwned::to_owned);
@@ -159,34 +171,45 @@ fn parse_symbols(svg: Node<'_, '_>, resources: &mut ResourceStore) {
                 extra_attributes,
             ));
         },
-    );
+    )
 }
 
 /// Pass each matching resource block's fields to `insert_fn`.
 ///
 /// The callback receives the ID (empty when absent), inner body, attributes
-/// other than `excluded_attributes`, and the original block. For example,
+/// other than separately stored fields, and the original block. For example,
 /// excluding `id` passes it separately and leaves `data-kind` in the list.
 fn parse_resource_blocks<'a, F>(
     svg: Node<'a, '_>,
+    budget: &mut Budget,
     tag_name: TagName<'a>,
-    excluded_attributes: &[&str],
     mut insert_fn: F,
-) where
+) -> Result<(), SvgImportError>
+where
     F: FnMut(String, String, Vec<(String, String)>, Node<'_, '_>),
 {
+    let excluded_attributes: &[&str] = if tag_name.as_str() == "symbol" {
+        &["id", "viewBox"]
+    } else {
+        &["id"]
+    };
     for block_content in elements(svg, tag_name) {
+        let body = inner_xml(block_content);
+        let extras = || {
+            block_content
+                .attributes()
+                .filter(|attr| !excluded_attributes.contains(&attr.name()))
+        };
+        budget.object(super::budget::Owner::Resource(body), extras())?;
         let id = attribute_value(block_content, AttributeName::new("id"))
             .unwrap_or_default()
             .to_owned();
-        let body = inner_xml(block_content);
-        let extra_attributes = block_content
-            .attributes()
-            .filter(|attr| !excluded_attributes.contains(&attr.name()))
+        let extra_attributes = extras()
             .map(|attr| (attr.name().to_owned(), attr.value().to_owned()))
             .collect();
-        insert_fn(id, body, extra_attributes, block_content);
+        insert_fn(id, body.to_owned(), extra_attributes, block_content);
     }
+    Ok(())
 }
 
 /// Borrow a decoded unqualified attribute, such as a path's `d`.

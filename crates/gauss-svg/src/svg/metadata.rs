@@ -27,6 +27,8 @@ static GAUSS_NAMESPACE_DECLARATION: LazyLock<String> =
 pub enum NamespacePolicyError {
     /// SVG could not be parsed as XML.
     InvalidXml,
+    /// The XML parser reached the document node limit.
+    NodeLimitExceeded,
     /// `gauss` prefix is bound to an unexpected namespace URI.
     InvalidGaussNamespaceBinding(String),
     /// Gauss metadata namespace is used without canonical `xmlns:gauss`
@@ -37,6 +39,7 @@ pub enum NamespacePolicyError {
 impl fmt::Display for NamespacePolicyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::NodeLimitExceeded => write!(f, "SVG XML node limit exceeded"),
             Self::InvalidXml => write!(f, "invalid SVG XML"),
             Self::InvalidGaussNamespaceBinding(found) => {
                 write!(
@@ -70,6 +73,7 @@ pub fn gauss_namespace_declaration() -> &'static str { GAUSS_NAMESPACE_DECLARATI
 ///
 /// # Errors
 ///
+/// Returns [`NamespacePolicyError::NodeLimitExceeded`] for excess XML nodes.
 /// Returns [`NamespacePolicyError::InvalidXml`] when the SVG cannot be parsed.
 /// Returns [`NamespacePolicyError::InvalidGaussNamespaceBinding`] when
 /// `xmlns:gauss` points to a non-canonical URI.
@@ -92,7 +96,15 @@ thread_local! {
 pub(super) fn parse_validated(svg: &str) -> Result<roxmltree::Document<'_>, NamespacePolicyError> {
     #[cfg(test)]
     PARSES.with(|count| count.set(count.get().saturating_add(1)));
-    let document = roxmltree::Document::parse(svg).map_err(|_| NamespacePolicyError::InvalidXml)?;
+    let options = roxmltree::ParsingOptions {
+        nodes_limit: super::import::budget::XML_NODES,
+        ..roxmltree::ParsingOptions::default()
+    };
+    let document =
+        roxmltree::Document::parse_with_options(svg, options).map_err(|error| match error {
+            roxmltree::Error::NodesLimitReached => NamespacePolicyError::NodeLimitExceeded,
+            _ => NamespacePolicyError::InvalidXml,
+        })?;
     let root = document.root_element();
 
     if let Some(non_canonical) = first_non_canonical_gauss_binding(&document) {
