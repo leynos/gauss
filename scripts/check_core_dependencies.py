@@ -22,24 +22,28 @@ def is_adapter(name: str) -> bool:
     )
 
 
+def parse_row(line: str) -> tuple[int, str]:
+    """Separate the depth from package names that may start with a digit."""
+    prefix, _, package = line.partition("|")
+    fields = package.split()
+    if not prefix.isdecimal() or not fields:
+        raise ValueError(f"unexpected Cargo tree row: {line!r}")
+    return int(prefix), fields[0]
+
+
 def violations(tree: str) -> Iterator[str]:
     """Recover paths from Cargo's depth-first output, rejecting broken ancestry."""
-    path: list[str] = []
-    for line in tree.splitlines():
-        # A separator disambiguates depth from names starting with a digit.
-        prefix, separator, package = line.partition("|")
-        if not separator or not prefix.isdecimal() or not package.split():
-            raise ValueError(f"unexpected Cargo tree row: {line!r}")
-        depth = int(prefix)
-        name = package.split()[0]
-        if depth > len(path) or (depth == 0 and (path or name != CORE)):
-            raise ValueError(f"unexpected Cargo tree ancestry: {line!r}")
+    rows = map(parse_row, tree.splitlines())
+    if next(rows, None) != (0, CORE):
+        raise ValueError("expected a Cargo dependency tree rooted at gauss-core")
+    path = [CORE]
+    for depth, name in rows:
+        if not 1 <= depth <= len(path):
+            raise ValueError(f"unexpected Cargo tree ancestry: {depth}|{name}")
         del path[depth:]
         path.append(name)
         if is_adapter(name):
             yield " -> ".join(path)
-    if not path:
-        raise ValueError("empty Cargo dependency tree")
 
 
 def main() -> int:

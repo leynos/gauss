@@ -9,7 +9,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from check_core_dependencies import violations
 
 CHECKER = Path(__file__).resolve().parents[1] / "check_core_dependencies.py"
@@ -89,7 +88,10 @@ def test_dev_only_edge(tmp_path: Path) -> None:
     assert result.returncode == 0, result
 
 
-@pytest.mark.parametrize("tree", ["", "0|other", "0|gauss-core\n2|gpui", "unexpected"])
+@pytest.mark.parametrize(
+    "tree",
+    ["", "0|other", "0|gauss-core\n2|gpui", "unexpected", "0|gauss-core\n0|gauss-core"],
+)
 def test_invalid_tree(tree: str) -> None:
     """Missing or malformed graph data cannot establish a passing check."""
     with pytest.raises(ValueError):
