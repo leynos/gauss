@@ -18,6 +18,8 @@ mod i18n_helpers;
 mod icon_button;
 mod input;
 mod manipulate;
+#[cfg(test)]
+mod parity_tests;
 mod resize_border;
 mod style_controls;
 #[cfg(any(test, feature = "test-support", coverage, coverage_nightly))]
@@ -242,6 +244,9 @@ pub struct Phase0Shell {
     last_maximized_state: Option<bool>,
     /// AccessKit tree projection and incremental update service.
     a11y_service: a11y_service::A11yService,
+    /// Optional per-window recorder for the actual model actions dispatched by GPUI.
+    #[cfg(test)]
+    parity_results: Option<Vec<gauss_core::editor_parity::Outcome>>,
     /// Test override for maximized state (used to test resize border visibility).
     #[cfg(any(test, feature = "test-support", coverage, coverage_nightly))]
     test_maximized_override: Option<bool>,
@@ -287,6 +292,8 @@ impl Phase0Shell {
             a11y_service: a11y_service::A11yService::new(),
             #[cfg(any(test, feature = "test-support", coverage, coverage_nightly))]
             test_maximized_override: None,
+            #[cfg(test)]
+            parity_results: None,
             localizer: crate::i18n::Localizer::default(),
             locale: crate::i18n::Locale::default(),
         }

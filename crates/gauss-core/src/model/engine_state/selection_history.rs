@@ -9,6 +9,7 @@ use crate::model::{Changes, Dispatch, Document, ResourceStore, SelectToolState, 
 const UNDO_DEPTH: usize = 1_000;
 
 /// The before and after selections are independent of document replay.
+#[cfg_attr(feature = "test-support", derive(Clone, Debug, PartialEq, Eq))]
 struct Transition {
     /// Snapshot restored by undo.
     from: Selection,
@@ -17,6 +18,7 @@ struct Transition {
 }
 
 /// Retain redo across new selections as in the original shell history.
+#[cfg_attr(feature = "test-support", derive(Clone, Debug, PartialEq, Eq))]
 #[derive(Default)]
 pub(super) struct SelectionHistory {
     /// The oldest recorded transition is at the front.
