@@ -13,13 +13,11 @@ use std::path::{Path, PathBuf};
 use futures::channel::oneshot;
 use gpui::{AsyncWindowContext, Context, PathPromptOptions, WeakEntity, Window};
 
-use super::Phase0Shell;
-use crate::svg::export::{
-    CanvasSize,
-    ExportOptions,
-    export_svg_with_metadata_checked,
-    export_svg_with_resources_web_ready_checked,
+use super::{
+    super::phase0_support::{SaveIntent, load_document_from_path, save_document_to_path},
+    Phase0Shell,
 };
+use crate::model::{FileError, FileOutcome, OpenDocument};
 
 /// Channel that yields the path chosen by a save prompt.
 type SavePathPromptReceiver = oneshot::Receiver<gpui::Result<Option<PathBuf>>>;
@@ -36,25 +34,6 @@ enum OpenPromptReceiver {
     /// Pending new-path prompt used by the test-only mode.
     #[cfg(any(test, feature = "test-support", coverage, coverage_nightly))]
     NewPath(OpenPathPromptReceiver),
-}
-
-/// Which SVG export variant a save request should produce.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SaveIntent {
-    /// Export preserving Gauss metadata for later reload.
-    PreserveMetadata,
-    /// Export a web-ready SVG with resources inlined.
-    WebReady,
-}
-
-impl SaveIntent {
-    /// Default file name offered for this export variant.
-    const fn suggested_name(self) -> &'static str {
-        match self {
-            Self::PreserveMetadata => "gauss.svg",
-            Self::WebReady => "gauss.web.svg",
-        }
-    }
 }
 
 /// Strategy used to prompt for a document to open.
@@ -135,26 +114,23 @@ fn request_save_for_intent(window: &mut Window, cx: &mut Context<Phase0Shell>, i
     .detach();
 }
 
-/// Await a save prompt, returning `None` on cancellation or prompt failure.
-async fn receive_save_path(rx: SavePathPromptReceiver) -> Option<PathBuf> {
-    let prompt_result = rx.await.ok()?;
-    prompt_result.ok()?
-}
-
-/// Await an open prompt, returning `None` on cancellation or prompt failure.
-async fn receive_open_paths(rx: OpenPathsPromptReceiver) -> Option<Vec<PathBuf>> {
-    let prompt_result = rx.await.ok()?;
-    prompt_result.ok()?
+/// Preserve explicit cancellation while keeping platform errors and paths private.
+async fn receive_choice<T>(
+    rx: oneshot::Receiver<gpui::Result<Option<T>>>,
+) -> Result<Option<T>, FileError> {
+    rx.await
+        .map_err(|_| FileError::Prompt)?
+        .map_err(|_| FileError::Prompt)
 }
 
 /// Await an open prompt and return the first chosen path, if any.
-async fn receive_open_path(receiver: OpenPromptReceiver) -> Option<PathBuf> {
+async fn receive_open_path(receiver: OpenPromptReceiver) -> Result<Option<PathBuf>, FileError> {
     match receiver {
-        OpenPromptReceiver::Paths(paths_rx) => {
-            receive_open_paths(paths_rx).await?.into_iter().next()
-        }
+        OpenPromptReceiver::Paths(paths_rx) => Ok(receive_choice(paths_rx)
+            .await?
+            .and_then(|paths| paths.into_iter().next())),
         #[cfg(any(test, feature = "test-support", coverage, coverage_nightly))]
-        OpenPromptReceiver::NewPath(path_rx) => receive_save_path(path_rx).await,
+        OpenPromptReceiver::NewPath(path_rx) => receive_choice(path_rx).await,
     }
 }
 
@@ -165,76 +141,106 @@ async fn apply_save_path(
     rx: SavePathPromptReceiver,
     intent: SaveIntent,
 ) {
-    let Some(path) = receive_save_path(rx).await else {
-        return;
-    };
-
-    let Ok(save_result) = this.update(&mut cx, |view, _view_cx| {
-        // FIXME: derive canvas size from document bounds or viewport state -
-        // TRACKER-WEB-CANVAS-SIZE.
-        let canvas_size = CanvasSize::new(100.0, 100.0);
-        match intent {
-            SaveIntent::PreserveMetadata => {
-                let mut options =
-                    ExportOptions::new(&view.state.document, &view.state.resources, canvas_size);
-                if let Some(metadata_block) = view.state.gauss_metadata_block.as_deref() {
-                    options = options.with_metadata_block(metadata_block);
-                }
-                export_svg_with_metadata_checked(options)
-            }
-            SaveIntent::WebReady => export_svg_with_resources_web_ready_checked(
-                &view.state.document,
-                &view.state.resources,
-                canvas_size,
-            ),
-        }
-        .map_err(|err| err.to_string())
-        .and_then(|svg| super::super::phase0_support::write_svg_to_path(&path, &svg))
-    }) else {
-        return;
-    };
-    let error = save_result.err();
-
+    let choice = receive_choice(rx).await;
     let _update_result = this.update(&mut cx, move |view, view_cx| {
-        if error.is_none() {
-            view.last_saved_path = Some(path);
+        let destination = choice.as_ref().map(Option::as_deref).map_err(Clone::clone);
+        let result = view.state.save_with(destination, |path, drawing| {
+            save_document_to_path(path, drawing, intent)
+        });
+        match result {
+            Ok(FileOutcome::Cancelled) => return,
+            Ok(FileOutcome::Completed) => {
+                if let Ok(path) = choice {
+                    view.last_saved_path = path;
+                }
+                view.last_save_error = None;
+            }
+            Err(error) => view.last_save_error = Some(error.to_string()),
         }
-        view.last_save_error = error;
         view_cx.notify();
     });
 }
 
-/// Load the chosen document and reset history, selection, and transient state.
+/// Feed the decoded drawing or failure back through the same editor boundary.
 async fn apply_open_prompt(
     this: WeakEntity<Phase0Shell>,
     mut cx: AsyncWindowContext,
     rx: OpenPromptReceiver,
 ) {
-    let Some(first_path) = receive_open_path(rx).await else {
-        return;
-    };
-
-    let load_result = super::super::phase0_support::load_document_from_path(&first_path);
-    let (loaded_state, error) = match load_result {
-        Ok(imported) => (Some(imported), None),
-        Err(err) => (None, Some(err)),
-    };
-
+    let choice = receive_open_path(rx).await;
+    let loaded = choice
+        .as_ref()
+        .map(Option::as_deref)
+        .map_err(Clone::clone)
+        .and_then(|path| path.map(load_document_from_path).transpose());
     let _update_result = this.update(&mut cx, move |view, view_cx| {
-        if let Some(imported) = loaded_state {
-            view.state.open_document(
-                imported.document,
-                imported.resources,
-                imported.gauss_metadata_block,
-            );
-            view.clear_hover();
-            view.last_history_error = None;
-            view.last_history_error_typed = None;
-            view.last_opened_path = Some(first_path);
-            view.last_open_error = None;
-        } else {
-            view.last_open_error = error;
+        match view.complete_open(loaded) {
+            Ok(FileOutcome::Cancelled) => return,
+            Ok(FileOutcome::Completed) => {
+                if let Ok(path) = choice {
+                    view.last_opened_path = path;
+                }
+            }
+            Err(_) => {}
         }
         view_cx.notify();
     });
+}
+
+impl Phase0Shell {
+    /// Apply a host result and synchronize presentation before the caller repaints.
+    ///
+    /// For example, `shell.complete_open(Ok(None))` returns
+    /// `Ok(FileOutcome::Cancelled)` without clearing the current hover.
+    ///
+    /// # Errors
+    ///
+    /// Returns the editor's failure after recording its diagnostic for display.
+    pub fn complete_open(
+        &mut self,
+        result: Result<Option<OpenDocument>, FileError>,
+    ) -> Result<FileOutcome, FileError> {
+        let outcome = self.state.complete_open(result);
+        match &outcome {
+            Ok(FileOutcome::Completed) => {
+                self.clear_hover();
+                self.last_history_error = None;
+                self.last_history_error_typed = None;
+                self.last_opened_path = None;
+                self.last_open_error = None;
+            }
+            Ok(FileOutcome::Cancelled) => {}
+            Err(error) => self.last_open_error = Some(error.to_string()),
+        }
+        outcome
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Platform prompt failures must remain distinguishable from cancellation.
+
+    use futures::{channel::oneshot, executor::block_on};
+    use rstest::rstest;
+
+    use super::{FileError, receive_choice};
+
+    #[rstest]
+    fn dismissing_the_prompt_is_not_a_broken_channel() {
+        let (sender, receiver) = oneshot::channel();
+        sender.send(Ok(None::<()>)).expect("live receiver");
+        assert_eq!(
+            block_on(receive_choice(receiver)),
+            Ok(None),
+            "user dismissed prompt"
+        );
+
+        let (broken, abandoned) = oneshot::channel();
+        drop(broken);
+        assert_eq!(
+            block_on(receive_choice::<()>(abandoned)),
+            Err(FileError::Prompt),
+            "lost receiver response must be reported"
+        );
+    }
 }

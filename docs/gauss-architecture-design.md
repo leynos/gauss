@@ -335,6 +335,37 @@ document history. `EngineState::open_document` installs decoded shapes,
 resources and metadata and clears both histories, the selection, drag state and
 active path. The file adapter calls it only after a successful import.
 
+**File effects.** The host owns prompts, paths, codec selection and storage.
+The editor consumes a complete result through `EngineState::complete_open`. The
+SVG importer re-exports the core's owned `OpenDocument` as `ImportedSvg`,
+preserving its public name and fields. Only a decoded drawing reaches
+`open_document`, which installs the document, shared resources and opaque
+metadata together and resets both histories. The GPUI shell forwards the same
+result through `Phase0Shell::complete_open`, clears hover and stale history
+diagnostics on success, and records the chosen path in the prompt handler.
+
+`EngineState::save_with` accepts a destination choice and a one-shot writer.
+The writer borrows the persistent fields together as `SaveDocument` without
+copying the drawing. The destination type belongs to the caller. In the desktop
+application, `src/ui/phase0_shell/file_dialogs.rs` awaits the prompt and
+`src/ui/phase0_support.rs` selects the checked native or web-ready `gauss-svg`
+renderer. Native output preserves metadata. Web-ready output omits it.
+Rendering finishes before the adapter starts writing. Only a confirmed write
+updates the shell's saved path. A partial filesystem write remains the host's
+responsibility.
+
+Both operations return `FileOutcome::Cancelled` for a dismissed prompt and
+`FileOutcome::Completed` on success. A broken prompt, failed read, invalid
+drawing, failed encoding or rejected write produces a distinct `FileError`
+variant. Cancellation and failure preserve the editing session. The shell keeps
+platform paths out of diagnostics and schedules repaint after handling a
+result. Headless callers can supply the same results directly.
+
+Future clipboard and font services attach at this boundary. Host adapters will
+obtain clipboard payloads and resolve platform fonts, passing typed data or
+failures to the editor. Editing policy stays in the core. Concrete interfaces
+await the first consuming operation.
+
 **Read-only inspection.** Adapters call `EngineState::inspect` to borrow an
 `EditorView` for one read. It exposes the ordered document, geometry by shape
 identifier, resources, selection, viewport, tool and history availability. The

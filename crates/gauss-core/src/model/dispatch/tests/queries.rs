@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use super::square;
+use super::{apply_change, square};
 use crate::model::{
     Action,
     Dispatch,
@@ -17,19 +17,6 @@ use crate::model::{
     ToolMode,
     Vec2,
 };
-
-/// Verify a live request has an effect, including during fixture preparation.
-fn apply_change(state: &mut EngineState, action: Action) {
-    assert!(
-        state.inspect().is_applicable(action),
-        "{action:?} should be available"
-    );
-    let result = state.dispatch(action);
-    assert!(
-        matches!(result, Ok(Dispatch::Changed(_))),
-        "{action:?} should change state, got {result:?}"
-    );
-}
 
 #[rstest]
 #[case::delete_shape(Action::DeleteSelection, ToolMode::Draw, true)]

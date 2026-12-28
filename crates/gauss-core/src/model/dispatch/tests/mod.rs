@@ -2,6 +2,7 @@
 
 use rstest::{fixture, rstest};
 
+mod files;
 mod interaction;
 mod queries;
 mod replay;
@@ -20,6 +21,19 @@ use crate::{
     model::{ShapeId, Vec2},
     test_helpers::{shape_id_from_seed, square_shape},
 };
+
+/// Verify a live request has an effect, including during fixture preparation.
+fn apply_change(state: &mut EngineState, action: Action) {
+    assert!(
+        state.inspect().is_applicable(action),
+        "{action:?} should be available"
+    );
+    let result = state.dispatch(action);
+    assert!(
+        matches!(result, Ok(Dispatch::Changed(_))),
+        "{action:?} should change state, got {result:?}"
+    );
+}
 
 /// A square stays editable after removing one anchor.
 #[fixture]

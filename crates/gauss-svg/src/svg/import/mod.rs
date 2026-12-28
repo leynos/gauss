@@ -22,16 +22,8 @@ mod resource_tag_attributes;
 mod resource_tags;
 mod types;
 
-/// Imported SVG state containing document geometry and shared resources.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ImportedSvg {
-    /// Imported document geometry.
-    pub document: Document,
-    /// Imported shared resources.
-    pub resources: crate::model::ResourceStore,
-    /// Raw content of the `<metadata>` block from the imported SVG, if present.
-    pub gauss_metadata_block: Option<String>,
-}
+/// Retain the SVG import name for the editor's decoded document.
+pub use crate::model::OpenDocument as ImportedSvg;
 
 /// Errors returned by [`import_svg`] and [`import_svg_with_resources`].
 #[derive(Clone, Debug, PartialEq, Eq)]
