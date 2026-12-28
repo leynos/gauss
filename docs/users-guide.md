@@ -263,6 +263,11 @@ publishing workflows.
 
 ### Command surface
 
+Cancelling a file prompt leaves the current drawing and both undo histories
+intact. A failed prompt now reports an error. Opening a drawing resets both
+histories only after it loads successfully. A failed save keeps the previous
+successful save location.
+
 - **Save SVG** remains metadata-preserving for edit round-trips.
 - **Export web-ready SVG** is the dedicated metadata-stripping command surface.
   The same behaviour is available programmatically via
