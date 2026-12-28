@@ -5,6 +5,7 @@ use std::io::{self, Read};
 use super::import::SvgImportError;
 
 mod policy;
+pub(super) use policy::admits_append;
 
 #[cfg(test)]
 mod tests;

@@ -1,8 +1,9 @@
 //! Shape-level Gauss metadata attribute serialization helpers.
 
+use std::fmt;
+
 use slotmap::Key;
 
-use super::write_fmt;
 use crate::{
     model::{GaussAttribute, Shape},
     svg::metadata::shape_id_to_hex,
@@ -13,52 +14,52 @@ use crate::{
 ///
 /// Example: A null-ID locked shape emits `gauss:locked="true"` without
 /// `gauss:id`.
-pub(super) fn write_shape_gauss_metadata(out: &mut String, shape: &Shape) {
+pub(super) fn write_shape_gauss_metadata(out: &mut dyn fmt::Write, shape: &Shape) -> fmt::Result {
     if !shape.id.is_null() {
         let hex = shape_id_to_hex(shape.id);
-        write_fmt(out, format_args!(r#" gauss:id="{hex}""#));
+        write!(out, r#" gauss:id="{hex}""#)?;
     }
     if let Some(name) = shape.name.as_deref() {
-        let escaped_name = escape_attr_value(name);
-        write_fmt(out, format_args!(r#" gauss:name="{escaped_name}""#));
+        out.write_str(r#" gauss:name=""#)?;
+        write_escaped(out, name)?;
+        out.write_char('"')?;
     }
     if shape.locked {
-        out.push_str(r#" gauss:locked="true""#);
+        out.write_str(r#" gauss:locked="true""#)?;
     }
     if shape.hidden {
-        out.push_str(r#" gauss:hidden="true""#);
+        out.write_str(r#" gauss:hidden="true""#)?;
     }
-    write_opaque_gauss_attrs(out, &shape.gauss_metadata);
+    write_opaque_gauss_attrs(out, &shape.gauss_metadata)?;
+    Ok(())
 }
 
 /// Append opaque Gauss attributes, escaping values while inserting names as
 /// stored.
 ///
 /// Example: Value `a&b` becomes `a&amp;b`; its attribute name is unchanged.
-fn write_opaque_gauss_attrs(out: &mut String, metadata: &[GaussAttribute]) {
+fn write_opaque_gauss_attrs(out: &mut dyn fmt::Write, metadata: &[GaussAttribute]) -> fmt::Result {
     for attr in metadata {
-        let escaped_value = escape_attr_value(&attr.value);
-        write_fmt(
-            out,
-            format_args!(r#" gauss:{}="{escaped_value}""#, attr.name),
-        );
+        write!(out, r#" gauss:{}=""#, attr.name)?;
+        write_escaped(out, &attr.value)?;
+        out.write_char('"')?;
     }
+    Ok(())
 }
 
 /// Escape `&`, `"`, `<`, `>`, and `'` for an XML attribute value.
 ///
 /// Example: `a&<b` becomes `a&amp;&lt;b`; other characters pass through.
-fn escape_attr_value(value: &str) -> String {
-    let mut escaped = String::with_capacity(value.len());
+fn write_escaped(out: &mut dyn fmt::Write, value: &str) -> fmt::Result {
     for ch in value.chars() {
         match ch {
-            '&' => escaped.push_str("&amp;"),
-            '"' => escaped.push_str("&quot;"),
-            '<' => escaped.push_str("&lt;"),
-            '>' => escaped.push_str("&gt;"),
-            '\'' => escaped.push_str("&apos;"),
-            _ => escaped.push(ch),
-        }
+            '&' => out.write_str("&amp;"),
+            '"' => out.write_str("&quot;"),
+            '<' => out.write_str("&lt;"),
+            '>' => out.write_str("&gt;"),
+            '\'' => out.write_str("&apos;"),
+            _ => out.write_char(ch),
+        }?;
     }
-    escaped
+    Ok(())
 }

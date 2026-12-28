@@ -8,6 +8,8 @@ mod durable_shell;
 mod fixtures;
 #[path = "common/path_prompt.rs"]
 mod path_prompt;
+#[path = "gpui_file_io_save_dialog/publication.rs"]
+mod publication;
 #[path = "common/scenario_state.rs"]
 mod scenario_state;
 #[path = "common/temp_svg.rs"]
@@ -16,6 +18,8 @@ mod temp_svg;
 mod temp_svg_exists;
 #[path = "common/temp_svg_read.rs"]
 mod temp_svg_read;
+#[path = "common/temp_svg_write.rs"]
+mod temp_svg_write;
 
 use std::{path::Path, rc::Rc};
 
@@ -376,13 +380,6 @@ fn web_ready_dangling_pattern_scenario(
 ) {
 }
 
-#[then("the save error reports excess source bytes")]
-fn excess_source_error(
-    #[from(rstest_bdd_harness_context)] cx: &mut TestAppContext,
-) -> Result<(), TestSupportError> {
-    require_save_error(cx, "SVG source exceeds")
-}
-
 #[scenario(
     path = "tests/features/file_io_save_dialog.feature",
     name = "Native save refuses excess metadata before writing",
@@ -390,3 +387,11 @@ fn excess_source_error(
 )]
 #[serial]
 fn refuse_excess_save(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
+
+#[scenario(
+    path = "tests/features/file_io_save_dialog.feature",
+    name = "Cancelled and rejected saves preserve the previous publication",
+    harness = rstest_bdd_harness_gpui::GpuiHarness,
+)]
+#[serial]
+fn preserve_publication(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

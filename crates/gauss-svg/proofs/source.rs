@@ -17,3 +17,16 @@ fn source_admission() {
         None => assert_eq!(limit, usize::MAX, "only the maximum lacks lookahead"),
     }
 }
+
+#[kani::proof]
+fn output_admission() {
+    let used: usize = kani::any();
+    let chunk: usize = kani::any();
+    let limit: usize = kani::any();
+    let total = used as u128 + chunk as u128;
+    let accepted = policy::admits_append(used, chunk, limit);
+    assert_eq!(accepted, total <= limit as u128, "exact fit succeeds and overflow fails");
+    let after = if accepted { used + chunk } else { used };
+    assert_eq!(after as u128, if total <= limit as u128 { total } else { used as u128 },
+               "a refused write must leave the count intact");
+}
