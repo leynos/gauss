@@ -1,21 +1,30 @@
 //! SVG export for the Gauss document model.
 mod defs;
+mod output;
 mod paint;
 mod shape_metadata;
-use std::fmt::{Arguments, Write as _};
+use std::fmt;
 
 use paint::write_shape_path;
 
 use crate::{
     model::{Document, GradientId, Paint, PatternId, ResourceStore},
-    svg::metadata::gauss_namespace_declaration,
+    svg::{
+        import::SvgImportError,
+        metadata::gauss_namespace_declaration,
+        source::MAX_SOURCE_BYTES,
+    },
 };
 /// Errors returned by checked SVG export entry points such as
 /// [`export_svg_with_resources_checked`],
 /// [`export_svg_with_resources_web_ready_checked`], and
 /// [`export_svg_with_metadata_checked`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SvgExportError {
+    /// The rendered UTF-8 bytes would exceed the SVG source ceiling.
+    OutputTooLarge,
+    /// The native document would fail the active import profile.
+    Reopen(SvgImportError),
     /// A shape references a gradient ID that does not exist in `ResourceStore`.
     MissingGradientReference(GradientId),
     /// A shape references a pattern ID that does not exist in `ResourceStore`.
@@ -24,6 +33,8 @@ pub enum SvgExportError {
 impl std::fmt::Display for SvgExportError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::OutputTooLarge => SvgImportError::SourceTooLarge.fmt(f),
+            Self::Reopen(error) => write!(f, "native SVG cannot reopen: {error}"),
             Self::MissingGradientReference(id) => {
                 write!(f, "shape references missing gradient resource '{id:?}'")
             }
@@ -33,7 +44,14 @@ impl std::fmt::Display for SvgExportError {
         }
     }
 }
-impl std::error::Error for SvgExportError {}
+impl std::error::Error for SvgExportError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Reopen(error) => Some(error),
+            _ => None,
+        }
+    }
+}
 /// Export a document to SVG without shared resources.
 #[must_use]
 pub fn export_svg(doc: &Document, canvas_size: CanvasSize) -> String {
@@ -50,7 +68,8 @@ pub fn export_svg_with_resources(
 }
 /// Export a document to SVG with shared resources.
 /// # Errors
-/// Returns [`SvgExportError`] if a shape references a missing gradient/pattern.
+/// Returns [`SvgExportError`] for dangling paints, excess output bytes or,
+/// for native output, a failed reimport.
 pub fn export_svg_with_resources_checked(
     doc: &Document,
     resources: &ResourceStore,
@@ -69,7 +88,8 @@ pub fn export_svg_with_resources_web_ready(
 }
 /// Export a web-ready SVG and validate resource references.
 /// # Errors
-/// Returns [`SvgExportError`] if a shape references a missing gradient/pattern.
+/// Returns [`SvgExportError`] for dangling paints, excess output bytes or,
+/// for native output, a failed reimport.
 pub fn export_svg_with_resources_web_ready_checked(
     doc: &Document,
     resources: &ResourceStore,
@@ -154,18 +174,19 @@ impl<'a> ExportOptions<'a> {
 /// Export a document according to [`ExportOptions`].
 #[must_use]
 pub(crate) fn export_svg_with_options(options: ExportOptions<'_>) -> String {
-    export_svg_inner(options)
+    Render(options).to_string()
 }
 
 /// Export a document according to [`ExportOptions`] with resource validation.
 ///
 /// # Errors
-/// Returns [`SvgExportError`] if a shape references a missing gradient/pattern.
+/// Returns [`SvgExportError`] for dangling paints, excess output bytes or,
+/// for native output, a failed reimport.
 pub(crate) fn export_svg_with_options_checked(
     options: ExportOptions<'_>,
 ) -> Result<String, SvgExportError> {
     validate_resource_references(options.doc, options.resources)?;
-    Ok(export_svg_inner(options))
+    output::render(options, MAX_SOURCE_BYTES)
 }
 /// Export a document to an SVG string with metadata block preservation.
 ///
@@ -179,24 +200,30 @@ pub fn export_svg_with_metadata(options: ExportOptions<'_>) -> String {
         ..options
     })
 }
+/// Unchecked compatibility exports write to an infallible string formatter.
+struct Render<'a>(ExportOptions<'a>);
+
+impl fmt::Display for Render<'_> {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result { export_svg_inner(out, self.0) }
+}
+
 /// Render the header, definitions, optional metadata, draw-order shapes, and
 /// closing root tag.
 ///
 /// Resource validation belongs to the checked wrapper, not this renderer.
 /// Example: Web-ready output omits the Gauss namespace and metadata block.
-fn export_svg_inner(options: ExportOptions<'_>) -> String {
+fn export_svg_inner(out: &mut dyn fmt::Write, options: ExportOptions<'_>) -> fmt::Result {
     let preserve_gauss_metadata = options.mode.includes_gauss_metadata();
-    let mut out = String::new();
-    write_svg_header(&mut out, options.canvas_size, preserve_gauss_metadata);
-    defs::write_defs(&mut out, options.resources, preserve_gauss_metadata);
+    write_svg_header(out, options.canvas_size, preserve_gauss_metadata)?;
+    defs::write_defs(out, options.resources, preserve_gauss_metadata)?;
     if preserve_gauss_metadata {
-        write_metadata_block(&mut out, options.metadata_block);
+        write_metadata_block(out, options.metadata_block)?;
     }
     for shape in options.doc.iter_in_draw_order() {
-        write_shape_path(&mut out, options.resources, shape, preserve_gauss_metadata);
+        write_shape_path(out, options.resources, shape, preserve_gauss_metadata)?;
     }
-    out.push_str("</svg>\n");
-    out
+    out.write_str("</svg>\n")?;
+    Ok(())
 }
 /// Export a document to SVG with metadata block preservation.
 ///
@@ -205,7 +232,8 @@ fn export_svg_inner(options: ExportOptions<'_>) -> String {
 /// `options`.
 ///
 /// # Errors
-/// Returns [`SvgExportError`] if a shape references a missing gradient/pattern.
+/// Returns [`SvgExportError`] for dangling paints, excess output bytes or,
+/// for native output, a failed reimport.
 pub fn export_svg_with_metadata_checked(
     options: ExportOptions<'_>,
 ) -> Result<String, SvgExportError> {
@@ -227,40 +255,44 @@ pub(super) const fn opacity_from_alpha(alpha: u8) -> f32 { (alpha as f32) / 255.
 ///
 /// The canonical Gauss namespace is included only when requested.
 /// Example: `false` omits `xmlns:gauss` from the root element.
-fn write_svg_header(out: &mut String, canvas_size: CanvasSize, include_gauss_namespace: bool) {
-    out.push_str(r#"<?xml version="1.0" encoding="UTF-8"?>"#);
-    out.push('\n');
+fn write_svg_header(
+    out: &mut dyn fmt::Write,
+    canvas_size: CanvasSize,
+    include_gauss_namespace: bool,
+) -> fmt::Result {
+    out.write_str(r#"<?xml version="1.0" encoding="UTF-8"?>"#)?;
+    out.write_char('\n')?;
     let gauss_attr = if include_gauss_namespace {
         let gauss_namespace = gauss_namespace_declaration();
         format!(" {gauss_namespace}")
     } else {
         String::new()
     };
-    write_fmt(
+    write!(
         out,
-        format_args!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg"{gauss_attr} width="{width}" height="{height}" viewBox="0 0 {width} {height}">"#,
-            gauss_attr = gauss_attr,
-            width = canvas_size.width,
-            height = canvas_size.height,
-        ),
-    );
-    out.push('\n');
+        r#"<svg xmlns="http://www.w3.org/2000/svg"{gauss_attr} width="{width}" height="{height}" viewBox="0 0 {width} {height}">"#,
+        gauss_attr = gauss_attr,
+        width = canvas_size.width,
+        height = canvas_size.height,
+    )?;
+    out.write_char('\n')?;
+    Ok(())
 }
 /// Wrap present metadata content; `None` writes nothing.
 ///
 /// Content is copied as supplied, with a newline added when needed.
 /// Example: `"..."` becomes `<metadata>...\n</metadata>\n`.
-fn write_metadata_block(out: &mut String, metadata_block: Option<&str>) {
+fn write_metadata_block(out: &mut dyn fmt::Write, metadata_block: Option<&str>) -> fmt::Result {
     let Some(content) = metadata_block else {
-        return;
+        return Ok(());
     };
-    out.push_str("<metadata>");
-    out.push_str(content);
+    out.write_str("<metadata>")?;
+    out.write_str(content)?;
     if !content.ends_with('\n') {
-        out.push('\n');
+        out.write_char('\n')?;
     }
-    out.push_str("</metadata>\n");
+    out.write_str("</metadata>\n")?;
+    Ok(())
 }
 /// Check both paints on each shape in draw order, stopping at the first
 /// missing reference.
@@ -291,17 +323,6 @@ fn validate_paint_reference(paint: Paint, resources: &ResourceStore) -> Result<(
             Err(SvgExportError::MissingPatternReference(id))
         }
         Paint::None | Paint::Solid(_) | Paint::Gradient { .. } | Paint::Pattern { .. } => Ok(()),
-    }
-}
-/// Append formatted arguments to the SVG output string.
-///
-/// String writes are infallible in practice, so this helper discards the
-/// result.
-/// Example: Formatting `width="12"` appends that attribute text.
-pub(super) fn write_fmt(out: &mut String, args: Arguments<'_>) {
-    if out.write_fmt(args).is_err() {
-        // `String` implements `fmt::Write` without failing, so this is
-        // unreachable in practice.
     }
 }
 #[cfg(test)]

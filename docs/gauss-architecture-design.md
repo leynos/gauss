@@ -124,10 +124,8 @@ to distinguish an exact fit from a truncated prefix. Size precedes UTF-8
 decoding. Read failures and invalid encodings remain distinct. Cancellation
 never opens a file. Only a successful import replaces the editing session.
 
-Native Save checks the actual rendered string with `check_source_size` before
-creating directories or writing. Web-ready export has a separate metadata
-policy. This limit bounds source consumption, not the memory used by the XML
-tree, geometry, resources, or the renderer.
+The source and output ceilings count encoded bytes independently of the memory
+used by the XML tree, geometry, resources, or buffer capacity.
 
 The largest repository icon measured 870 bytes. Synthetic drawings with a
 metadata block, one gradient, and 1, 1,000, or 100,000 short paths measured
@@ -185,6 +183,39 @@ ordering in the Kani oracle corresponds to the Verus sequence by inspection.
 Neither proof covers XML allocation, callback placement or file publication.
 Importer properties and the failed-open scenario cover those integration
 boundaries where observable.
+
+#### Checked SVG publication
+
+The geometry, definitions and metadata writers share `export_svg_inner`. All
+checked export entry points validate paint references and pass one private
+`fmt::Write` buffer to this renderer. Each append checks addition and calls the
+source admission predicate before copying the UTF-8 chunk. A rejected append
+aborts formatting and discards the private prefix. Unchecked string helpers
+still use this renderer without admission.
+
+Native Save passes the final bytes through `import_svg_with_resources` before
+returning them to the file adapter. This extra parse allocates a temporary
+model but keeps structural and numeric rules with the importer. Web-ready
+export applies the same byte ceiling to the stripped document and skips
+reimport. The adapter writes only a successful result and records the path only
+on write success. File-system failures during the write can still leave a
+partial file.
+
+The checked functions retain their signatures. Callers must handle
+`SvgExportError::OutputTooLarge` and `SvgExportError::Reopen`. The latter owns
+the import diagnostic, so borrow or clone the error where older code relied on
+`Copy`.
+
+The Kani source harness compares one production append decision with a wider
+sum for all machine-word inputs. An empty buffer starts at zero. If the buffer
+contains exactly the preceding chunks, a successful append adds the full UTF-8
+length of the next chunk. The checked sum is therefore the concatenated length
+and remains within the limit. A refusal copies nothing and the renderer
+abandons the prefix. This induction relies on the string append and error
+propagation contracts. Generated chunk tests exercise both. The machine check
+covers only the scalar step. Sequence verification remains open under
+[issue #358](https://github.com/leynos/gauss/issues/358). File-system
+publication is outside the arithmetic argument.
 
 ### 2.6 Platform abstraction at the edges
 
@@ -607,12 +638,16 @@ classDiagram
 
     class SvgExportError {
         <<enum>>
+        +OutputTooLarge
+        +Reopen(SvgImportError)
         +MissingGradientReference(GradientId)
         +MissingPatternReference(PatternId)
     }
 
     class SvgImportError {
         <<enum>>
+        +SourceTooLarge
+        +LimitExceeded(ImportUnit)
         +MalformedSvg
         +MissingPathData
         +UnsupportedPathCommand(char)
@@ -1409,7 +1444,8 @@ web-publishing workflows:
 - `export_svg_with_resources_web_ready_checked()` applies the same metadata
   stripping while preserving existing missing-resource validation
   (`MissingGradientReference` and `MissingPatternReference`) and uses the same
-  `CanvasSize` sizing semantics as unchecked web-ready export.
+  `CanvasSize` sizing semantics as unchecked web-ready export. Only the checked
+  form enforces the emitted byte limit.
 - Re-importing web-ready output treats the document as plain SVG and restores
   shape metadata to defaults (`name = None`, `locked = false`,
   `hidden = false`, opaque metadata empty).

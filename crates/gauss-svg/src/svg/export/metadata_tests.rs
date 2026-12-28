@@ -68,7 +68,8 @@ fn exports_gauss_id_for_non_null_shape(export_single_shape: String) {
 fn omits_gauss_id_for_null_shape(mut line_shape: Shape) {
     line_shape.id = crate::model::ShapeId::null();
     let mut out = String::new();
-    shape_metadata::write_shape_gauss_metadata(&mut out, &line_shape);
+    shape_metadata::write_shape_gauss_metadata(&mut out, &line_shape)
+        .expect("a string always accepts metadata");
     assert!(!out.contains("gauss:id"));
 }
 

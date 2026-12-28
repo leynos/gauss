@@ -206,24 +206,31 @@ line. Repeated closes remain valid.
 
 ## SVG file size
 
-Open and native Save accept up to 8 mebibytes (8,388,608 bytes) of UTF-8 SVG,
-including markup, resources, whitespace, and metadata. A larger file leaves the
-current drawing and its history intact. An oversized native save leaves the
-destination untouched. Reduce the file size before opening it, or simplify the
-drawing before saving again. Web-ready export omits editor metadata and does
-not guarantee that the result will reopen in Gauss.
+Open, native Save and web-ready export accept up to 8 mebibytes (8,388,608
+bytes) of UTF-8 SVG, including markup, resources, whitespace, and metadata. A
+larger file leaves the current drawing and its history intact. An oversized
+native save leaves the destination untouched. Reduce the file size before
+opening it, or simplify the drawing before saving again. Web-ready export omits
+editor metadata and does not guarantee that the result will reopen in Gauss.
 
-Open also checks drawing complexity. The inclusive limits per file are 524,288
-XML nodes (including the document node), 131,072 drawable paths, 4,096 shared
-definitions, 65,536 gradient stops, 1,048,576 anchors and segments combined,
-and 4 mebibytes of opaque content. Opaque content includes the metadata block,
-pattern and symbol bodies, and extra attributes. Nested content counts for each
-retained copy.
+Open and native Save also check drawing complexity. The inclusive limits per
+file are 524,288 XML nodes (including the document node), 131,072 drawable
+paths, 4,096 shared definitions, 65,536 gradient stops, 1,048,576 anchors and
+segments combined, and 4 mebibytes of opaque content. Opaque content includes
+the metadata block, pattern and symbol bodies, and extra attributes. Nested
+content counts for each retained copy.
 
 An older drawing can exceed these limits even when its file size fits. The
 error names the exhausted unit. Simplify the affected paths, reduce definitions
 or metadata, or split the source drawing before opening it. The existing
 drawing, selection, history and file path survive a failed open.
+
+Save checks whether the complete native SVG can be imported before touching the
+destination. This includes generated markup, escaping and any newline added to
+the metadata block. A limit failure leaves the destination and last successful
+save path unchanged. Cancelling the dialogue also preserves the previous save
+status. Web-ready export applies the byte limit after stripping editor metadata
+and skips the native import checks.
 
 ## SVG Resource Definitions
 
@@ -284,7 +291,7 @@ Gauss preserves editor-only metadata through save and open cycles:
   versions of Gauss are preserved by the current version during round-trip.
 - **`<metadata>` block preservation**: any content inside the SVG `<metadata>`
   element (including third-party metadata such as Dublin Core or RDF) is
-  preserved verbatim through save/open cycles.
+  retained through save/open cycles. Save adds a trailing newline if absent.
 
 This metadata does not affect how the SVG renders in other viewers — it is
 stored in XML-namespaced attributes that conforming SVG renderers ignore.

@@ -66,3 +66,23 @@ Feature: Save and export SVG file dialogs
     And the save error reports excess source bytes
     And no SVG file is written
     And the temporary SVG is cleaned up
+
+  Scenario: Cancelled and rejected saves preserve the previous publication
+    Given a fresh shell prepared for a standard save
+    When the configured export action is requested
+    And a temporary save path is selected
+    Then the saved drawing reopens with its original geometry
+    And the selected save path is recorded
+    When the drawing gains too much metadata to reopen
+    And the configured export action is requested
+    Then a file path prompt is visible
+    When the save prompt is cancelled
+    Then no file path prompt is visible
+    And no save error is reported
+    And the selected save path is recorded
+    When the configured export action is requested
+    And an existing second destination is selected
+    Then the save error reports the opaque content limit
+    And the selected save path is recorded
+    And the saved drawing reopens with its original geometry
+    And the temporary SVG is cleaned up
