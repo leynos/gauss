@@ -1,5 +1,6 @@
 //! Gauss-namespaced attribute extraction from SVG documents.
 
+use super::{Budget, SvgImportError};
 use crate::{model::GaussAttribute, svg::metadata::GAUSS_METADATA_NAMESPACE};
 
 /// Gauss-specific metadata extracted from a shape element.
@@ -22,14 +23,22 @@ pub(super) struct ShapeGaussMetadata {
 /// - `None` if there is no `<metadata>` element at all.
 /// - `Some(String::new())` if `<metadata>` exists but is empty.
 /// - `Some(contents)` with the raw inner XML if it has children.
-pub(super) fn extract_metadata_block(document: &roxmltree::Document<'_>) -> Option<String> {
+pub(super) fn extract_metadata_block(
+    document: &roxmltree::Document<'_>,
+    budget: &mut Budget,
+) -> Result<Option<String>, SvgImportError> {
     let root = document.root_element();
 
-    let metadata_node = root
+    let Some(metadata_node) = root
         .children()
-        .find(|child| child.is_element() && child.tag_name().name() == "metadata")?;
+        .find(|child| child.is_element() && child.tag_name().name() == "metadata")
+    else {
+        return Ok(None);
+    };
 
-    Some(super::inner_xml(metadata_node))
+    let body = super::inner_xml(metadata_node);
+    budget.metadata(body)?;
+    Ok(Some(body.to_owned()))
 }
 
 /// Read Gauss metadata attributes from one already parsed node.
@@ -40,7 +49,15 @@ pub(super) fn extract_metadata_block(document: &roxmltree::Document<'_>) -> Opti
 /// opaque metadata.
 pub(super) fn extract_gauss_metadata_from_node(
     node: roxmltree::Node<'_, '_>,
-) -> ShapeGaussMetadata {
+    budget: &mut Budget,
+) -> Result<ShapeGaussMetadata, SvgImportError> {
+    budget.object(
+        super::budget::Owner::Shape,
+        node.attributes().filter(|attr| {
+            attr.namespace() == Some(GAUSS_METADATA_NAMESPACE)
+                && !matches!(attr.name(), "id" | "name" | "locked" | "hidden")
+        }),
+    )?;
     let mut meta = ShapeGaussMetadata {
         gauss_id: None,
         name: None,
@@ -69,5 +86,5 @@ pub(super) fn extract_gauss_metadata_from_node(
         }
     }
 
-    meta
+    Ok(meta)
 }

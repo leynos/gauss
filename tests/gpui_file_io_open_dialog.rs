@@ -387,3 +387,11 @@ fn open_noncanonical_prefix(#[from(scenario_state_cleanup)] _cleanup: ScenarioSt
 )]
 #[serial]
 fn refuse_excess_open(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
+
+#[scenario(
+    path = "tests/features/file_io_open_dialog.feature",
+    name = "A structural limit preserves the edited drawing",
+    harness = rstest_bdd_harness_gpui::GpuiHarness,
+)]
+#[serial]
+fn refuse_opaque_open(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}

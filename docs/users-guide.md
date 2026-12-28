@@ -213,6 +213,18 @@ destination untouched. Reduce the file size before opening it, or simplify the
 drawing before saving again. Web-ready export omits editor metadata and does
 not guarantee that the result will reopen in Gauss.
 
+Open also checks drawing complexity. The inclusive limits per file are 524,288
+XML nodes (including the document node), 131,072 drawable paths, 4,096 shared
+definitions, 65,536 gradient stops, 1,048,576 anchors and segments combined,
+and 4 mebibytes of opaque content. Opaque content includes the metadata block,
+pattern and symbol bodies, and extra attributes. Nested content counts for each
+retained copy.
+
+An older drawing can exceed these limits even when its file size fits. The
+error names the exhausted unit. Simplify the affected paths, reduce definitions
+or metadata, or split the source drawing before opening it. The existing
+drawing, selection, history and file path survive a failed open.
+
 ## SVG Resource Definitions
 
 SVG import accepts negative coordinates and zero lengths. Negative stroke

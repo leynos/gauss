@@ -23,13 +23,6 @@ enum Command {
     Close,
 }
 
-/// Parse a path without a document-wide geometry quota.
-///
-/// For example, `M0 0L10+5` produces two anchors and a line.
-pub(super) fn parse_path_data(d: &str) -> Result<PathGeom, SvgImportError> {
-    parse_path_data_with(d, |_| Ok(()))
-}
-
 /// Reserve retained items in the importing document's ledger before each edit.
 ///
 /// For example, `M0 0L1 1Z` reserves one anchor, then a segment and anchor.

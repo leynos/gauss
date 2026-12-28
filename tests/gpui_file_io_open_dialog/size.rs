@@ -4,7 +4,10 @@ use std::path::PathBuf;
 
 use gauss::{
     model::{Command, Document, ResourceStore, SelItem, Selection, ShapeMovement, Vec2},
-    svg::{import::SvgImportError, source::MAX_SOURCE_BYTES},
+    svg::{
+        import::{ImportUnit, SvgImportError},
+        source::MAX_SOURCE_BYTES,
+    },
     ui::Phase0Shell,
 };
 use gpui::TestAppContext;
@@ -68,11 +71,27 @@ fn edit(view: &mut Phase0Shell) -> TestSupportResult<Snapshot> {
 fn prepare_excess(
     #[from(rstest_bdd_harness_context)] cx: &mut TestAppContext,
 ) -> TestSupportResult<()> {
+    prepare_rejection(cx, &format!("<svg/>{}", " ".repeat(MAX_SOURCE_BYTES)))
+}
+
+#[when("the drawing is edited and a different SVG exceeds opaque storage")]
+fn prepare_opaque_excess(
+    #[from(rstest_bdd_harness_context)] cx: &mut TestAppContext,
+) -> TestSupportResult<()> {
+    let content = "x".repeat(MAX_SOURCE_BYTES.saturating_sub(64));
+    let source = format!("<svg><metadata>{content}</metadata></svg>");
+    gauss::svg::source::check_source_size(source.len()).map_err(|error| {
+        TestSupportError::expectation(format!("fixture must fit the byte limit: {error}"))
+    })?;
+    prepare_rejection(cx, &source)
+}
+
+fn prepare_rejection(cx: &mut TestAppContext, source: &str) -> TestSupportResult<()> {
     let snapshot = shell()?.with_visual_cx(cx, |visual, entity| {
         entity.update(visual, |view, _cx| edit(view))
     })?;
     let file = TempSvgFile::create("gauss-excess-open")?;
-    file.write(&format!("<svg/>{}", " ".repeat(MAX_SOURCE_BYTES)))?;
+    file.write(source)?;
     super::cleanup_temp_svg()?;
     with_state(|state| {
         state.before_rejection = Some(snapshot);
@@ -85,6 +104,17 @@ fn prepare_excess(
 fn verify_rejection(
     #[from(rstest_bdd_harness_context)] cx: &mut TestAppContext,
 ) -> TestSupportResult<()> {
+    verify_preservation(cx, &SvgImportError::SourceTooLarge)
+}
+
+#[then("the opaque storage error leaves the previous editing session intact")]
+fn verify_opaque_rejection(
+    #[from(rstest_bdd_harness_context)] cx: &mut TestAppContext,
+) -> TestSupportResult<()> {
+    verify_preservation(cx, &SvgImportError::LimitExceeded(ImportUnit::OpaqueBytes))
+}
+
+fn verify_preservation(cx: &TestAppContext, error: &SvgImportError) -> TestSupportResult<()> {
     let handles = shell()?;
     let actual = cx.read(|app| capture(handles.entity.read(app)));
     let expected = with_state(|state| state.before_rejection.take());
@@ -93,10 +123,10 @@ fn verify_rejection(
             "failed open changed the editing session",
         ));
     }
-    if super::open_error(cx)? != Some(SvgImportError::SourceTooLarge.to_string()) {
-        return Err(TestSupportError::expectation(
-            "expected the source byte limit error",
-        ));
+    if super::open_error(cx)? != Some(error.to_string()) {
+        return Err(TestSupportError::expectation(format!(
+            "expected rejection for {error}"
+        )));
     }
     Ok(())
 }

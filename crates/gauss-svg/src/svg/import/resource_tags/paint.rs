@@ -13,6 +13,7 @@
 
 use super::{
     super::{
+        Budget,
         SvgImportError,
         types::{AttributeName, TagName},
     },
@@ -44,34 +45,41 @@ pub(in crate::svg::import) fn parse_paint_with_opacity(
 /// Offsets default to `0.0`, colours to opaque black, and opacity to full.
 pub(super) fn parse_gradient_stops(
     block: roxmltree::Node<'_, '_>,
+    budget: &mut Budget,
 ) -> Result<Vec<GradientStop>, SvgImportError> {
     let mut stops = Vec::new();
 
     for stop_tag_content in elements(block, TagName::new("stop")) {
-        let offset = attribute_value(stop_tag_content, AttributeName::new("offset"))
-            .map(parse_offset)
-            .transpose()?
-            .unwrap_or(0.0);
-
-        let colour = attribute_value(stop_tag_content, AttributeName::new("stop-color"))
-            .map_or_else(
-                || Ok(Paint::Solid(crate::model::Rgba::new(0, 0, 0, 255))),
-                parse_colour,
-            )?;
-
-        let alpha = attribute_value(stop_tag_content, AttributeName::new("stop-opacity"))
-            .map(parse_opacity_to_alpha)
-            .transpose()?
-            .unwrap_or(255);
-
-        let Paint::Solid(mut solid) = colour else {
-            return Err(SvgImportError::InvalidColour);
-        };
-        solid.a = alpha;
-        stops.push(GradientStop::new(offset, solid));
+        budget.stop()?;
+        stops.push(parse_gradient_stop(stop_tag_content)?);
     }
-
     Ok(stops)
+}
+
+/// Decode one admitted node, for example a black stop at offset zero for `<stop/>`.
+fn parse_gradient_stop(
+    stop_tag_content: roxmltree::Node<'_, '_>,
+) -> Result<GradientStop, SvgImportError> {
+    let offset = attribute_value(stop_tag_content, AttributeName::new("offset"))
+        .map(parse_offset)
+        .transpose()?
+        .unwrap_or(0.0);
+
+    let colour = attribute_value(stop_tag_content, AttributeName::new("stop-color")).map_or_else(
+        || Ok(Paint::Solid(crate::model::Rgba::new(0, 0, 0, 255))),
+        parse_colour,
+    )?;
+
+    let alpha = attribute_value(stop_tag_content, AttributeName::new("stop-opacity"))
+        .map(parse_opacity_to_alpha)
+        .transpose()?
+        .unwrap_or(255);
+
+    let Paint::Solid(mut solid) = colour else {
+        return Err(SvgImportError::InvalidColour);
+    };
+    solid.a = alpha;
+    Ok(GradientStop::new(offset, solid))
 }
 
 /// Parse `none`, a solid colour or a resource reference into `Paint`.
