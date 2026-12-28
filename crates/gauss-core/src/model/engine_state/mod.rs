@@ -47,6 +47,8 @@ mod selection_history;
 use selection_history::SelectionHistory;
 #[cfg(feature = "test-support")]
 mod test_history;
+#[cfg(feature = "test-support")]
+pub(crate) use test_history::SelectionHistoryState;
 
 /// Unified state for the Gauss editor.
 ///

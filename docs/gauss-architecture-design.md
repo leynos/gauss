@@ -335,6 +335,31 @@ document history. `EngineState::open_document` installs decoded shapes,
 resources and metadata and clears both histories, the selection, drag state and
 active path. The file adapter calls it only after a successful import.
 
+**Adapter parity.** The `test-support` feature exposes one behavioural corpus in
+`gauss_core::editor_parity`. Each adapter iterates `CASES`, builds a fresh
+editor with `Case::initial_state`, then calls `Case::verify` with a closure
+that drives its own entry point. The reference editor is separate. The
+comparison covers the initial state and every subsequent input, including the
+supplied open failure. It checks ordered shapes, resources, metadata,
+selection, viewport, tool and gesture state, both history stacks and their
+availability, and the typed result of the action actually received.
+
+The GPUI test sends actions through the focused window and observes the handler
+result before presentation. It injects a read failure through
+`Phase0Shell::complete_open` with both redo targets available. The headless
+tests independently check deletion and replay semantics and deliberately alter
+either the viewport or the error category to verify detection. Run
+`cargo test -p gauss-core --test editor_parity` for the headless checks and
+`cargo test -p gauss --lib focused_actions_match_headless_after_every_input`
+for the GPUI comparison. Fonts, raster output, physical scaling, status text
+and other presentation details belong to separate platform tests.
+
+For roadmap §1.11, drive the same inputs through RustPython bindings. Pass each
+supplied effect result to the scripting adapter and return
+`Observation::capture` with the script's editor state and actual typed outcome.
+Keep case definitions and comparison in the core test support. Only the
+reference path uses `Input::headless`.
+
 **File effects.** The host owns prompts, paths, codec selection and storage.
 The editor consumes a complete result through `EngineState::complete_open`. The
 SVG importer re-exports the core's owned `OpenDocument` as `ImportedSvg`,

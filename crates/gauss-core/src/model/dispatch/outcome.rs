@@ -4,6 +4,7 @@ use super::{Action, Selection, UserError};
 use crate::model::HistoryError;
 
 /// Observable result of one editor request.
+#[cfg_attr(feature = "test-support", derive(Clone))]
 #[derive(Debug, PartialEq, Eq)]
 #[must_use]
 pub enum Dispatch {
@@ -14,6 +15,7 @@ pub enum Dispatch {
 }
 
 /// Editor interactions independent of document history.
+#[cfg_attr(feature = "test-support", derive(Clone))]
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct InteractionChanges {
     /// Tool mode, edge mode, active path or select gesture changed.
@@ -23,6 +25,7 @@ pub struct InteractionChanges {
 }
 
 /// Observable effects of an editor request.
+#[cfg_attr(feature = "test-support", derive(Clone))]
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Changes {
     /// Ordered shapes differ, including geometry, style or identity.
@@ -36,6 +39,7 @@ pub struct Changes {
 }
 
 /// Failures retain their stage and any effects that survived the failure.
+#[cfg_attr(feature = "test-support", derive(Clone))]
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DispatchError {
     /// The requested operation has no implementation.

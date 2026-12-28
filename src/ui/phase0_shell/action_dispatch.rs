@@ -72,6 +72,13 @@ impl Phase0Shell {
     /// Return whether the adapter should refresh after consuming the core result.
     pub(super) fn apply_model_action(&mut self, action: GaussAction) -> bool {
         let result = self.state.dispatch(action);
+        #[cfg(test)]
+        if let Some(results) = &mut self.parity_results {
+            results.push(gauss_core::editor_parity::Outcome::Action(
+                action,
+                result.clone(),
+            ));
+        }
         self.present_dispatch(result)
     }
 
