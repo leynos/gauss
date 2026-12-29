@@ -664,14 +664,15 @@ pattern are unchanged. Keep GPUI `0.2.2` and the `rstest` `0.29.0` surface.
 
 Gauss does not currently use the other 0.6.1 surface areas: its feature files
 have no `Scenario Outline`, `Examples:` table, DocString, data table, or
-Gherkin tag filters, and its steps have no `async fn` handlers or Tokio
-dependency. Accordingly, the literal undeclared placeholder rule, single-pass
-substitution, DocString media-type stripping before dedent, outline data-table
-and empty-row fixes, tag-filter punctuation, and async runner await fix require
-no local test edits. If a future feature adds them, remember that undeclared
-`<name>` tokens stay literal and substitutions are not rescanned, annotated
-DocString media types are stripped before dedenting, and all-empty Examples
-rows are skipped before case numbering.
+Gherkin tag filters, and its steps have no `async fn` handlers or direct Tokio
+dependency in any workspace manifest (Tokio is only a transitive dependency of
+`rstest-bdd` and GPUI). Accordingly, the literal undeclared placeholder rule,
+single-pass substitution, DocString media-type stripping before dedent, outline
+data-table and empty-row fixes, tag-filter punctuation, and async runner await
+fix require no local test edits. If a future feature adds them, remember that
+undeclared `<name>` tokens stay literal and substitutions are not rescanned,
+annotated DocString media types are stripped before dedenting, and all-empty
+Examples rows are skipped before case numbering.
 
 Do not adopt `TokioHarness` for Gauss merely because 0.6.1 fixes its runner. Do
 not adopt GPUI 0.3, rstest-bdd 0.7, or guard-based `StepContext` borrowing; the
