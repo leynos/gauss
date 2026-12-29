@@ -624,6 +624,47 @@ Validation notes (2026-12-28 to 2026-12-29):
 - No commits, push, or PR have been created yet; `EP-M3` runtime controls and
   the final sequential gate run are still outstanding.
 
+Runtime qualification (2026-12-29):
+
+- `cargo nextest run -p gauss-core --test result_alias_bdd` with
+  `-D warnings` and `mold`: 2 passed, 0 failed. Both scenarios (the injected
+  `Ok(AliasSentinel)` scenario and the `#[should_panic]` `Err` propagation
+  scenario) execute through the published `0.6.1` macros.
+- Negative control, suppressed `Err`: temporarily changing
+  `step_returns_err_through_result_alias` to return `Ok(())` made
+  `step_returning_err_through_result_alias_fails_scenario` fail (panic did not
+  contain the expected failing-step text; the later `Then` step reported the
+  lost payload instead). The file was restored before the next control.
+- Negative control, lost `Ok` sentinel: temporarily returning
+  `AliasSentinel(FIXTURE_SENTINEL)` made
+  `step_returning_ok_through_result_alias_succeeds` fail with
+  `the Ok payload was not injected; the fixture still holds
+  AliasSentinel("fixture default")`.
+  The file was restored and `git status` was clean.
+- Accessibility regression control (PR #184):
+  `--all-features --test a11y_service_bdd` passed 5/5 after restoration.
+  Temporarily forcing `published_node_id` to return the raw seed made
+  `adding_a_shape_emits_one_inserted_accessibility_node_update` fail:
+  `expected inserted node IDs [12884901889] to contain 0x200000001`. Restored,
+  the same test passed 5/5.
+- GPUI qualification: `--all-features --workspace --all-targets` nextest ran
+  1493 tests; 1490 passed (including every GPUI harness target and every
+  non-GPUI BDD target) before the three slow trybuild cases (`localizer_api`,
+  `scenario_state_macro_ui`, `fixture_lint_attribute`) exceeded the background
+  command time limit during their nested cold build. No test failure was
+  observed in the log; the three trybuild cases are being rerun from the
+  now-warm nested cache.
+- Focused GPUI spot check: `gpui_history_open_history_reset`,
+  `gpui_file_io_open_dialog`, `gpui_shell_chrome_bdd`,
+  `gpui_selection_clear_selection`, and `gpui_tooling_close_path` all passed
+  (24/24 tests including helper unit tests), confirming durable handle
+  reconstruction, fresh `VisualTestContext` per step, scenario-state cleanup,
+  and file-dialog temp-file cleanup under `0.6.1`.
+- The full nextest log shows scenario-level passes for all 34 GPUI targets,
+  the 5 non-GPUI BDD targets, and the multi-step `OpenState` history reset,
+  file dialog, shell chrome, selection, tool FSM, i18n, and accessibility
+  suites. The only pre-existing skip is the `#[ignore]` window-controls test.
+
 ## Interfaces and dependencies
 
 Authorized dependencies are the published crates.io `0.6.1` family already in
