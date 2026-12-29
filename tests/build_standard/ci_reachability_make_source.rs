@@ -64,7 +64,7 @@ fn validate_execution_functions(lines: &[String]) -> Result<(), String> {
     let allowed = [
         "BUILD_HOST_OS := $(shell uname -s)",
         r#"MDLINT ?= $(shell command -v markdownlint-cli2 2>/dev/null || printf '%s' "$$HOME/.bun/bin/markdownlint-cli2")"#,
-        r#"MDTABLEFIX_FILES = $(filter-out $(UPSTREAM_BDD_GUIDES),$(shell $(MDTABLEFIX) --list-files --git --include-untracked 2>/dev/null))"#,
+        r"MDTABLEFIX_FILES = $(filter-out $(UPSTREAM_BDD_GUIDES),$(shell $(MDTABLEFIX) --list-files --git --include-untracked 2>/dev/null))",
     ];
     for line in lines {
         let plain = without_comment(line).trim();
