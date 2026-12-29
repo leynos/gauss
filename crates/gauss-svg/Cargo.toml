@@ -19,8 +19,8 @@ cap-std = { version = "4.0.2", features = ["fs_utf8"] }
 gauss-core = { version = "0.1.0", path = "../gauss-core", features = ["test-support"] }
 gauss-test-macros = { path = "../gauss-test-macros" }
 rstest = "0.29.0"
-rstest-bdd = "0.6.0"
-rstest-bdd-macros = "0.6.0"
+rstest-bdd = "0.6.1"
+rstest-bdd-macros = "0.6.1"
 test_support = { version = "0.1.0", path = "../test_support" }
 
 [lints]

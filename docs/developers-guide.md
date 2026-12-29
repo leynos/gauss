@@ -49,6 +49,17 @@ by their exact arguments. It does not read the Python scripts those commands
 run, so it cannot notice a script that is edited, missing, or that starts other
 commands. Review script changes as ordinary code.
 
+`make fmt` and `make check-fmt` also run `mdtablefix`. The build standard
+passes the Git-selected Markdown list through `mdtablefix --list-files` and
+filters out the byte-for-byte vendored upstream migration guide,
+`docs/rstest-bdd-v0-6-0-migration-guide.md`. That guide does not match this
+repository's paragraph wrapping on two lines, and the vendored copy must remain
+byte-for-byte identical to its pinned upstream source; the vendored users'
+guide matches the formatter and is not excluded. `mdtablefix` has no per-file
+ignore, so `UPSTREAM_BDD_GUIDES` is the narrow exclusion; if `--list-files`
+cannot run, Make falls back to the reviewed `--git --include-untracked`
+selection. `mdtablefix` 0.6.0 or later supports both modes; CI pins 0.6.1.
+
 Run the required commit gates sequentially:
 
 ```sh
@@ -354,13 +365,13 @@ The root package owns the GPUI integration tests under `tests/`. The GPUI
 behavioural test pattern uses `rstest-bdd` scenarios with the first-party
 `rstest_bdd_harness_gpui::GpuiHarness` to inject a `gpui::TestAppContext`.
 
-The root `Cargo.toml` declares the three supporting development dependencies:
+The root `Cargo.toml` declares the supporting development dependencies:
 
 ```toml
 [dev-dependencies]
 proptest = "1.11.0"
-rstest-bdd-harness-gpui = "0.6.0"
-serial_test = "3"
+rstest-bdd-harness-gpui = "0.6.1"
+serial_test = "4"
 ```
 
 The root package also depends on itself, with the facade's `test-support`
@@ -418,8 +429,11 @@ use serial_test::serial;
 fn draw_undo_scenario() {}
 ```
 
-`#[serial]` protects stateful GPUI scenarios that share process-local test
-state. Keep the scenario binding small; place the fixture-backed step
+The baseline tree marks stateful GPUI scenarios with `#[serial]` and declares
+`serial_test = "4"`; PR #337 removes that serialization cleanup independently.
+This migration neither adds `serial_test` nor introduces a process-wide lock.
+The durable handles and the two-sided reset protocol remain the isolation
+mechanism. Keep the scenario binding small; place the fixture-backed step
 definitions and any durable `Entity` or window-handle state in the same test
 module. See `tests/gpui_draw_undo_bdd.rs` for the complete working pattern.
 
@@ -452,8 +466,8 @@ Gherkin scenario under `tests/features/`. Keep render-tree presence, geometry,
 and test-plumbing assertions as raw `#[gpui::test]` tests: Given/When/Then
 language would hide that these checks depend on implementation structure rather
 than behaviour. The retained structural inventory and rationale are recorded in
-the
-[v0.6.0 migration guide](rstest-bdd-v0-6-0-migration-guide.md#retain-structural-gauss-shell-tests-as-raw-gpui-tests).
+the [integration-test inventory](../tests/CONSOLIDATION_MAP.md) and the
+[v0.6.0 beta adoption plan](execplans/adopt-rstest-bdd-v0-6-0-beta3.md).
 
 The focused modules under `tests/shell_bdd/` provide shared support for the
 behavioural shell scenarios:
@@ -473,7 +487,8 @@ Include only the support modules that a test binary uses. Use a path attribute
 such as `#[path = "shell_bdd/support.rs"]`. Selective inclusion keeps
 unused-helper checks effective and avoids adding the complete shell support
 surface to every GPUI integration test. Each stateful scenario must accept the
-cleanup fixture and remain `#[serial]`.
+cleanup fixture; in the baseline tree it also carries `#[serial]` until PR #337
+removes that attribute.
 
 ### Integration-test inventory validation
 
@@ -499,7 +514,7 @@ when the documented inventory differs from the current Cargo metadata.
 
 ### Stateful history scenarios
 
-The `gpui_history_bdd` binaries combine rstest-bdd 0.6.0's injected
+The `gpui_history_bdd` binaries combine rstest-bdd 0.6.1's injected
 `&mut TestAppContext` with state that must survive BDD step boundaries. This
 combination requires a thread-local, resettable state workaround. Do not use
 `ScenarioState` or `Slot` fixture injection for these scenarios: the borrowed
@@ -514,12 +529,13 @@ rebuilds its short-lived visual context with
 `shell.with_visual(cx, |visual_cx, entity| { ... })`. Use `shell.entity()` only
 for reads that do not need a visual context.
 
-Mark every history scenario with `#[serial]`. The GPUI harness and the
-thread-local state are process-local, so serial execution keeps scenarios from
-overlapping. Reset the state before a scenario through an rstest fixture, and
-reset it again when that fixture's cleanup guard is dropped. Setup steps may
-also call `reset_state()` before replacing the state, but they must never hold
-the state-cell borrow while using the injected `TestAppContext`.
+The baseline tree marks every history scenario with `#[serial]`; PR #337
+removes that attribute as separate cleanup. The GPUI harness runs each scenario
+with its own context, and the thread-local state is covered by a two-sided
+reset. Reset the state before a scenario through an rstest fixture, and reset
+it again when that fixture's cleanup guard is dropped. Setup steps may also call
+`reset_state()` before replacing the state, but they must never hold the
+state-cell borrow while using the injected `TestAppContext`.
 
 The essential shape is:
 
@@ -634,6 +650,34 @@ See `tests/gpui_file_io_save_dialog.rs` for the fullest worked example,
 combining a `DurableShell`, a shared `TempSvgFile`, and multiple export
 scenarios, and `tests/features/file_io_*.feature` for the corresponding
 specifications.
+
+### rstest-bdd 0.6.1 maintenance notes
+
+The workspace resolves all six members of the `rstest-bdd` family together at
+`0.6.1`: `rstest-bdd`, `rstest-bdd-macros`, `rstest-bdd-harness`,
+`rstest-bdd-harness-gpui`, `rstest-bdd-patterns`, and `rstest-bdd-policy`. Code
+generated by `rstest-bdd-macros` 0.6.1 needs the asynchronous runner in
+`rstest-bdd-harness` 0.6.1, so update the family in one step rather than mixing
+0.6.0 and 0.6.1. The published GPUI adapter still targets GPUI `0.2.2`, and the
+`GpuiHarness` context contract and `#[from(rstest_bdd_harness_context)]` step
+pattern are unchanged. Keep GPUI `0.2.2` and the `rstest` `0.29.0` surface.
+
+Gauss does not currently use the other 0.6.1 surface areas: its feature files
+have no `Scenario Outline`, `Examples:` table, DocString, data table, or
+Gherkin tag filters, and its steps have no `async fn` handlers or Tokio
+dependency. Accordingly, the literal undeclared placeholder rule, single-pass
+substitution, DocString media-type stripping before dedent, outline data-table
+and empty-row fixes, tag-filter punctuation, and async runner await fix require
+no local test edits. If a future feature adds them, remember that undeclared
+`<name>` tokens stay literal and substitutions are not rescanned, annotated
+DocString media types are stripped before dedenting, and all-empty Examples
+rows are skipped before case numbering.
+
+Do not adopt `TokioHarness` for Gauss merely because 0.6.1 fixes its runner. Do
+not adopt GPUI 0.3, rstest-bdd 0.7, or guard-based `StepContext` borrowing; the
+interim thread-local state pattern remains the supported v0.6 form. The local
+`gauss_test_macros::allow_fixture_expansion_lints` workaround remains separate
+from upstream's removal of the private example lint macro.
 
 ## Internationalization module boundary
 

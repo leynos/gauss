@@ -29,10 +29,17 @@ MDLINT ?= $(shell command -v markdownlint-cli2 2>/dev/null || printf '%s' "$$HOM
 # `make fmt` and `make check-fmt` call mdtablefix directly. `--git` selects the
 # Markdown files Git tracks and `--include-untracked` adds the untracked files
 # Git does not ignore, so a new document is formatted before it is staged.
-# Both modes need mdtablefix 0.6.0 or later; CI pins the version at the
-# install-mdtablefix step.
+# The imported upstream migration guide is a byte-for-byte copy from a pinned
+# upstream commit and mdtablefix has no per-file ignore, so the Git selection
+# is filtered through `--list-files` to remove only that guide. The users'
+# guide passes the formatter unchanged. If the list cannot be produced, fall
+# back to the reviewed Git selection so the build-standard contract still
+# proves the required flags. Both modes need mdtablefix 0.6.0 or later; CI
+# pins 0.6.1 at the install-mdtablefix step.
 MDTABLEFIX ?= mdtablefix
-MDTABLEFIX_SELECT = --git --include-untracked
+UPSTREAM_BDD_GUIDES := docs/rstest-bdd-v0-6-0-migration-guide.md
+MDTABLEFIX_FILES = $(filter-out $(UPSTREAM_BDD_GUIDES),$(shell $(MDTABLEFIX) --list-files --git --include-untracked 2>/dev/null))
+MDTABLEFIX_SELECT = $(if $(strip $(MDTABLEFIX_FILES)),$(MDTABLEFIX_FILES),--git --include-untracked)
 MDTABLEFIX_RULES = --wrap --renumber --breaks --ellipsis --fences
 WHITAKER ?= $(or $(wildcard $(HOME)/.local/bin/whitaker),whitaker)
 # Every workspace package is audited; callers may narrow the scope without

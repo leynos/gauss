@@ -143,6 +143,8 @@ This index groups Gauss documentation by its purpose and audience.
 
 ### Test framework adoption and test organization
 
+- [rstest-bdd v0.6.1 adoption](execplans/issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.md)
+  — Qualify the workspace against rstest-bdd v0.6.1 and the GPUI harness.
 - [rstest-bdd v0.6.0 adoption](execplans/adopt-rstest-bdd-v0-6-0.md) — Plan
   the workspace migration to rstest-bdd v0.6.0.
 - [rstest-bdd beta adoption](execplans/adopt-rstest-bdd-v0-6-0-beta3.md) —

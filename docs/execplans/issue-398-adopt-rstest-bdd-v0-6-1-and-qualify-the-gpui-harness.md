@@ -1,0 +1,607 @@
+# Adopt rstest-bdd v0.6.1 and qualify the GPUI harness
+
+This ExecPlan (execution plan) is a living document. The sections `Constraints`,
+`Tolerances`, `Risks`, `Progress`, `Surprises & discoveries`, `Decision log`,
+`Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
+be kept up to date as work proceeds.
+
+Status: IN PROGRESS
+
+Branch: `issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness`
+
+Roadmap item: none. This is maintenance and dependency qualification work for
+issue #398.
+
+## Purpose / big picture
+
+Move every `rstest-bdd` consumer in the `gauss` workspace from the published
+`0.6.0` release to the published `0.6.1` maintenance release, qualify the
+existing GPUI harness integration against the new crates, and record the
+evidence for every patch change. After the change, `Cargo.toml`, `Cargo.lock`,
+and the vendored upstream guides all agree on `v0.6.1`, the existing
+behavioural and structural test coverage remains equivalent, and the repository
+documents the `0.6.1` contract that Gauss actually uses.
+
+The migration is consumer qualification, not an unqualified Dependabot bump. It
+must prove, at runtime where applicable, that the `Result` alias regression
+from #184 still catches a suppressed `Err` and a lost `Ok` sentinel, and that
+shared and mutable `TestAppContext` injection through `GpuiHarness` still
+preserves handles, short-lived visual contexts, cleanup, and isolation.
+
+## Constraints
+
+- Use the published crates.io `0.6.1` releases only; no upstream `main`, no
+  prerelease, and no Git or path overrides.
+- Keep all six `rstest-bdd` family members at one version in `Cargo.lock`:
+  `rstest-bdd`, `rstest-bdd-macros`, `rstest-bdd-harness`,
+  `rstest-bdd-harness-gpui`, `rstest-bdd-patterns`, and `rstest-bdd-policy`.
+- Keep GPUI `0.2.2`, `rstest` `0.29.0`, and the existing Rust toolchain
+  (`1.99.1`) unless a demonstrated dependency constraint requires a change.
+- Do not adopt `TokioHarness`, GPUI `0.3`, rstest-bdd `0.7`, guard-based
+  `StepContext` borrowing, or a wholesale replacement of the state workaround.
+- Retain the existing `#[from(rstest_bdd_harness_context)]` pattern and raw
+  structural GPUI tests.
+- Filtered `markdownlint` and `typos` in `docs/developers-guide.md` must be
+  narrow, documented, and never hide an unrelated finding.
+- Historical documents, including completed ExecPlans and the historical
+  v0.5.0 migration guide, must not be rewritten. The v0.6.0 ExecPlan is a
+  historical record and stays untouched; the new provenance record lives in
+  this plan.
+- Do not reintroduce `serial_test` or a global serialization gate. PR #337 is
+  concurrent and orthogonal; do not absorb its cleanup or close unrelated work.
+- Implement and validate the repository gates sequentially on this candidate
+  worktree. Keep logs under `/tmp`.
+
+## Tolerances (exception triggers)
+
+- Files: if more than 25 non-ExecPlan files change, stop and escalate.
+- Code: if more than 120 net lines of code (tests and helpers) change, stop and
+  escalate.
+- Configuration: if more than 120 net lines of `Cargo.toml`, `Cargo.lock`, or
+  other declarative configuration change, stop and escalate.
+- Documentation: if more than 350 net lines of non-ExecPlan documentation
+  change (the vendored guide refresh is counted separately from authored prose;
+  record its exact diff), stop and escalate.
+- Dependencies: any dependency outside the `rstest-bdd` family closing over a
+  version change requires escalation and a recorded explanation.
+- Interface: a public API change beyond the `0.6.1` published API requires
+  escalation.
+- Iterations: if a focused test still fails after three corrective rounds,
+  stop and investigate before retrying.
+- Ambiguity: if two valid interpretations of a patch item would produce
+  materially different code or documentation, stop and present both.
+
+## Risks
+
+- Risk: `rstest-bdd-macros` `0.6.1` requires `rstest-bdd-harness` `0.6.1`, and
+  a stale lockfile could leave a mixed graph. Severity: high. Likelihood:
+  medium. Mitigation: update every family member in one targeted Cargo update
+  and prove the resolved graph with locked `cargo metadata` and `cargo tree`
+  across feature lanes.
+- Risk: the new vendored guide adds `0.6.1` documentation and may trigger
+  Markdown, link, or spelling gates. Severity: medium. Likelihood: medium.
+  Mitigation: refresh byte-for-byte from the immutable tag commit, verify
+  SHA-256, and run the narrow gates with documented exceptions only.
+- Risk: PR #337 concurrently edits `docs/developers-guide.md` and GPUI tests.
+  Severity: medium. Likelihood: medium. Mitigation: keep documentation changes
+  minimal, preserve the current `#[serial]` statements on this base, and note
+  the reconciliation explicitly.
+- Risk: a patch change appears inapplicable through a naïve search, while a
+  local step still depends on the old behaviour. Severity: medium. Likelihood:
+  low. Mitigation: search all feature files, step attributes, macros, and docs,
+  and record negative evidence.
+- Risk: runtime qualification mutations accidentally remain in the tree.
+  Severity: high. Likelihood: low. Mitigation: perform mutations as temporary
+  local edits, capture the failing evidence, revert them, and verify the
+  restored tree is clean before committing.
+
+## Progress
+
+- [x] (2026-12-28) Reconnaissance recorded: baseline commit `a070fa1`, compiler
+  `rustc 1.99.1`, `rstest-bdd` family at `0.6.0`, GPUI `0.2.2`, `rstest`
+  `0.29.0`, 48 feature files, 184 `#[scenario]` attributes, 85 GPUI harness
+  scenarios, 603 step functions, 54 integration targets, one `#[ignore]`
+  (platform-dependent GPUI window controls test), and no Scenario Outlines,
+  Examples tables, DocStrings, data tables, or Gherkin tags.
+- [x] (2026-12-28) Branch renamed, Lody session titled, and issue #398 linked
+  to the session.
+- [x] (2026-12-28) `EP-M1` Refresh vendored v0.6.1 guides and record
+  provenance. Both files match the pinned commit's SHA-256; the historical
+  v0.5.0 hash is unchanged. The local `mdtablefix` conflict on the upstream
+  migration guide is handled by a narrow Make selection exclusion, recorded in
+  D4.
+- [x] (2026-12-28) `EP-M2` Align all manifests and lockfile to `0.6.1` and
+  prove the graph. `Cargo.lock` moves only the six family packages from 0.6.0
+  to 0.6.1; locked metadata shows all six at 0.6.1, `gpui 0.2.2`,
+  `rstest 0.29.0` and `rstest_macros 0.29.1`, and both all-features and
+  default-feature trees agree.
+- [ ] `EP-M3` Qualify patch behaviour, Result alias controls, and GPUI harness.
+  Patch dispositions and negative searches are recorded below; runtime tests
+  remain pending because the shared compile-admission queue timed out a focused
+  test attempt.
+- [ ] `EP-M4` Reconcile documentation and run final sequential gates.
+- [ ] `EP-M5` Push, open the draft PR, and drive it to equilibrium.
+
+## Surprises & discoveries
+
+- Observation: the baseline has no Scenario Outlines or Examples tables
+  anywhere in its 47 first-party feature files (48 including the tracked
+  snippet in
+  `docs/execplans/0-1-2-command-dispatch/snippets/step8-command.feature`).
+  Evidence: `grep -rniE "scenario outline|examples:" --include=*.feature .`
+  outside `target/` returned no matches, and a separate search for `"""`,
+  triple-backtick DocStrings, data-table lines, Gherkin `@` tags, and
+  `Background:` tables returned no matches. Impact: the outline placeholder,
+  empty-row, outline data-table, DocString, and tag selection patch items are
+  inapplicable to current Gauss; this is recorded as negative evidence.
+- Observation: raw `mdtablefix --check --git --include-untracked` rejects the
+  byte-for-byte upstream v0.6.0 migration guide at its v0.6.1 async paragraph,
+  reporting `+2 -2`; direct `mdtablefix --check` passes the v0.6.1 users'
+  guide unchanged. `mdtablefix 0.6.1` has `--list-files` but no per-file
+  ignore and cannot combine `--git` with explicit file arguments. Impact: the
+  Makefile filters only the migration guide from the selection without editing
+  vendored bytes; the build-standard source grant and fixture environment clear
+  lists were extended for the exact new Make variable line.
+- Observation: the upstream `mdtablefix` 0.6.0 source already contained both
+  `--list-files` and `--include-untracked`; the Make comment therefore records
+  0.6.0 as the minimum, while CI pins 0.6.1.
+- Observation: rerunning the exact scenario count only under `tests/` and
+  `crates/` gives 179 `#[scenario(` attributes and 591 step attributes; adding
+  the four historical `docs/execplans/0-1-2-command-dispatch/snippets/` step
+  functions (five scenario attributes there) gives the earlier whole-tree
+  figures. Both counts reflect unchanged test code.
+- Observation: `gh pr view 337` shows PR #337 (`jm5-remove-serial`) is still
+  OPEN with `mergeStateStatus: CLEAN`; it is not merged into `main` at
+  `a070fa1`, and PR #398 does not exist yet.
+
+## Decision log
+
+- D1. Decision: use the annotated `v0.6.1` tag's peeled commit
+  `8af5c213384660dba3ce095386d735974b899d62` as the documentation source.
+  Rationale: the tag object is mutable only by force-push, while the commit is
+  immutable; extraction uses `git show <commit>:path`. Date/Author: 2026-12-28,
+  implementation session.
+- D2. Decision: retain the local
+  `gauss_test_macros::allow_fixture_expansion_lints` workaround. Rationale: it
+  suppresses an `unused_braces` false positive from compacted `rstest` fixtures
+  under `-D warnings`, independent of the upstream private macro removal noted
+  by v0.6.1. Date/Author: 2026-12-28, implementation session.
+- D3. Decision: do not adopt `TokioHarness`.
+  Rationale: Gauss has no Tokio dependency and no async step forms; the `0.6.1`
+  Tokio runner fix is inapplicable. Date/Author: 2026-12-28, implementation
+  session.
+- D4. Decision: add only the vendored upstream migration guide to
+  `UPSTREAM_BDD_GUIDES` in `Makefile`, and derive `MDTABLEFIX_FILES` from
+  `mdtablefix --list-files` with a fallback to `--git --include-untracked`.
+  Rationale: `make check-fmt` must pass on the actual tree without rewriting
+  the byte-for-byte imported upstream migration guide, while the users' guide
+  passes `mdtablefix --check` unchanged and remains formatted; the fallback
+  keeps the controlled dry-run contract provable with its private probe names,
+  and the exact new shell assignment is reviewed in
+  `tests/build_standard/ci_reachability_make_source.rs`. Date/Author:
+  2026-12-28, implementation session.
+- D5. Decision: reconcile `docs/developers-guide.md` with the current tree
+  and PR #337 without adopting or absorbing PR #337. Rationale: the baseline has
+  `serial_test = "4"` and `#[serial]` attributes, and PR #337 is a separate
+  open cleanup; the guide now documents the `0.6.1` versions, the current
+  serialization state, and that the durable-handle/two-sided reset protocol is
+  the isolation mechanism. Date/Author: 2026-12-28, implementation session.
+- D6. Decision: add no new first-party BDD feature or regression test for the
+  patch changes. Rationale: every affected Gherkin construct is absent from the
+  repository, as recorded in `Patch disposition record`; the existing
+  `result_alias_bdd` and GPUI stateful suites are the relevant local contracts
+  and will be qualified at runtime. Date/Author: 2026-12-28, implementation
+  session.
+- D7. Decision: fix the stale structural-test link in
+  `docs/developers-guide.md` to point at `tests/CONSOLIDATION_MAP.md` and the
+  v0.6.0 beta plan. Rationale: the linked upstream-guide anchor was a
+  repository-authored section that the byte-for-byte v0.6.1 refresh removed;
+  those two documents retain the structural inventory and rationale without
+  editing vendored text. Date/Author: 2026-12-28, implementation session.
+
+## Outcomes & retrospective
+
+Pending completion. At each milestone boundary, reconcile the outcome with the
+issue's acceptance criteria and record any deviation here.
+
+## Context and orientation
+
+This is a single Cargo workspace with root package `gauss`, workspace crates
+`crates/gauss-core`, `crates/gauss-svg`, `crates/gauss-test-macros`, and
+`crates/test_support`. The `rstest-bdd` family is declared directly in three
+dev-dependency manifests: `Cargo.toml`, `crates/gauss-core/Cargo.toml`, and
+`crates/gauss-svg/Cargo.toml`. One `Cargo.lock` resolves the shared graph.
+
+The root package owns GPUI behavioural tests under `tests/`. Scenarios select
+`rstest_bdd_harness_gpui::GpuiHarness` in 85 places, with durable GPUI state
+held in thread-local scenario state and short-lived `VisualTestContext` values
+rebuilt per step. `docs/developers-guide.md` documents the harness, durable
+state pattern, and borrowed context restrictions. The concurrent PR #337
+(`jm5-remove-serial`) removes `serial_test` and the `gpui` test group and
+updates that guide; it is not merged into `main` at the baseline commit.
+
+The existing `Result` alias regression lives in
+`crates/gauss-core/tests/result_alias_bdd.rs` with
+`crates/gauss-core/tests/features/result_alias_classification.feature`. It pins
+both non-unit `Ok` injection and `Err` propagation through the local
+`TestSupportResult` alias.
+
+Tooling at baseline: `rustc 1.99.1`, `cargo 1.99.1`, `cargo-nextest 0.9.133`,
+`mold`, `mdtablefix`, `markdownlint-cli2`, `nixie`, and `whitaker` are
+installed. Gates in `Makefile` use `--workspace --all-targets --all-features`
+and `-D warnings`. The integration-test inventory gate reads Cargo metadata and
+verifies markers in four documents (`total=54`, `harness_gpui_bdd=29`,
+`raw_structural_gpui=5`, `non_gpui_bdd=5`, `other_integration=15`,
+`gpui_target=34`).
+
+The prior v0.6.0 migration was recorded in
+`docs/execplans/adopt-rstest-bdd-v0-6-0.md` and is treated as historical
+evidence, not edited. Its provenance precedent (tag resolution, byte-for-byte
+import, SHA-256 verification, relative link note) is repeated in this plan for
+`v0.6.1`.
+
+## Conformance basis
+
+Issue #398 is the upstream requirements source. The published `v0.6.1` tagged
+users' guide (`docs/users-guide.md`) and migration guide
+(`docs/v0-6-0-migration-guide.md`), at commit
+`8af5c213384660dba3ce095386d735974b899d62`, are the external specification for
+the patch changes. Repository standards: `AGENTS.md`,
+`docs/developers-guide.md`, `docs/documentation-style-guide.md`, and `Makefile`.
+
+Derived requirements:
+
+- `REQ-RELEASES`: all direct and transitive `rstest-bdd` family packages are
+  published `0.6.1` together.
+- `REQ-DOCS`: vendored guides match the pinned commit byte-for-byte and
+  provenance is recorded.
+- `REQ-PATCH`: every `0.6.1` patch change has an evidenced disposition.
+- `REQ-ALIAS`: the `Result` alias positive and negative controls remain
+  demonstrable at runtime.
+- `REQ-GPUI`: shared and mutable `TestAppContext` injection, stateful history,
+  file-I/O, cleanup, and isolation remain qualified.
+- `REQ-GATES`: sequential repository gates pass on the final head.
+- `REQ-PR`: a focused draft PR references #398 and supersedes overlapping
+  automation without closing unrelated work.
+
+Trace links:
+
+```plaintext
+Issue #398 -> REQ-RELEASES -> EP-M2 -> locked Cargo metadata/tree evidence
+Issue #398 -> REQ-DOCS -> EP-M1 -> SHA-256 + provenance record
+Issue #398 -> REQ-PATCH -> EP-M3 -> disposition table + negative search evidence
+Issue #398 -> REQ-ALIAS -> EP-M3 -> result_alias_bdd controls
+Issue #398 -> REQ-GPUI -> EP-M3 -> GPUI scenario suites and repeated runs
+Issue #398 -> REQ-GATES -> EP-M4 -> sequential gate logs
+Issue #398 -> REQ-PR -> EP-M5 -> draft PR and ExecPlan
+```
+
+## Verification plan
+
+### Abstract model
+
+The migration is a dependency version transition plus a behavioural
+qualification of two framework contracts: step-return classification for
+`Result` aliases, and `GpuiHarness` context injection with scenario-local
+state. The version graph is a finite set of package versions; the two
+behavioural contracts are exercised by existing scenarios plus negative
+mutations.
+
+### Invariants and lemmas
+
+- `INV-VERSION`: every resolved `rstest-bdd*` package is `0.6.1`, with no
+  duplicate versions in the lockfile.
+- `INV-FAMILY`: no package outside the `rstest-bdd` family closure changes
+  version except where a published `0.6.1` manifest requires it, with a
+  recorded reason.
+- `INV-DOCS`: `docs/rstest-bdd-users-guide.md` and
+  `docs/rstest-bdd-v0-6-0-migration-guide.md` match the pinned commit's SHA-256;
+  `docs/rstest-bdd-v0-5-0-migration-guide.md` remains byte-identical from the
+  v0.6.0 import.
+- `INV-ALIAS`: a step returning `Ok(Sentinel)` through the local alias injects
+  the sentinel, and a step returning `Err` through the alias fails the scenario.
+- `INV-GPUI`: scenarios using shared and mutable `TestAppContext`, durable
+  `Entity`/window handles, and short-lived `VisualTestContext` execute real
+  steps, clean up on success and failure, and remain isolated between scenarios.
+- `INV-INVENTORY`: scenario, step, feature, and integration-target inventories
+  are unchanged except for deliberately added regression coverage.
+
+### Axioms (trusted, not verified here)
+
+- `AXIOM-PUBLISHED`: crates.io `0.6.1` package contents match the tagged
+  release; Cargo's registry checksum verification covers artifact integrity.
+- `AXIOM-GPUI`: `gpui 0.2.2` `TestAppContext` and window-handle semantics are
+  as documented by the vendored/published crate.
+- `AXIOM-UPSTREAM`: upstream's documented `0.6.1` patch behaviour matches the
+  behaviour actually published in the crates; focused local scenarios exercise
+  the repository boundaries that depend on it.
+
+### Methods per obligation
+
+- `INV-VERSION` / `INV-FAMILY`: lockfile and metadata inspection. Evidence:
+  `cargo metadata --locked --format-version 1`, `cargo tree --locked` across
+  default and `--all-features` lanes, and a before/after package diff. Negative
+  control: search for a `0.6.0` family entry in the final lockfile must fail.
+- `INV-DOCS`: SHA-256 comparison against `git show <pinned-commit>:<path>`.
+  Evidence: `sha256sum` on local and extracted files plus link extraction.
+  Negative control: record the baseline checksums so a partial copy is
+  detectable.
+- `INV-ALIAS`: run `result_alias_bdd` after the upgrade, then perform two
+  temporary local mutations (suppress `Err` propagation and break `Ok` sentinel
+  injection), confirm the corresponding contract test fails, and restore the
+  tree. Evidence: captured failing and passing transcripts and `git diff`
+  confirming restoration.
+- `INV-GPUI`: run the GPUI harness suites and targeted repeated/parallel runs;
+  inspect cleanup and isolation implementation. Evidence: nextest output with
+  scenario names and repeat/parallel results. Negative control: key stateful
+  scenarios must execute steps rather than silently skipping (assert on
+  scenario outcomes and step count/inventory).
+- `INV-INVENTORY`: compare baseline and post-migration counts and the Cargo
+  metadata inventory gate. Evidence: recorded counts and
+  `make check-integration-test-inventory`.
+- `REQ-PATCH`: each patch item gets a disposition with exact search commands
+  and results. Positive items receive focused tests where a local contract is
+  affected; inapplicable items receive negative search evidence.
+
+### Formal verification decision
+
+No model checking or formal proof is proportionate: the change is a consumer
+version update and behavioural test qualification. Example and behavioural
+tests plus negative mutation controls provide adequate rigour.
+
+### Suggested BDD features
+
+Existing features are reused. No new BDD feature is required unless a patch
+change exposes a local contract; if one is added, it will follow the existing
+`tests/features/` conventions and be recorded in the plan.
+
+## Plan of work
+
+### `EP-M1` Refresh vendored guides and provenance
+
+Completed provenance record:
+
+| Item                | Value                                                           |
+| ------------------- | --------------------------------------------------------------- |
+| Upstream repository | `https://github.com/leynos/rstest-bdd`                          |
+| Tag                 | `v0.6.1`                                                        |
+| Tag type            | Annotated tag object `6a5077b30b3b27edf45621d4afd404752a84de9c` |
+| Peeled commit       | `8af5c213384660dba3ce095386d735974b899d62`                      |
+| Extraction method   | `git show 8af5c213384660dba3ce095386d735974b899d62:<path>`      |
+
+| Upstream path                    | Destination                                 | SHA-256                                                            |
+| -------------------------------- | ------------------------------------------- | ------------------------------------------------------------------ |
+| `docs/users-guide.md`            | `docs/rstest-bdd-users-guide.md`            | `456c9c981efd81428d722ec3d5a2a73224bd6930cd7ba07ff64b55c5f9872bd6` |
+| `docs/v0-6-0-migration-guide.md` | `docs/rstest-bdd-v0-6-0-migration-guide.md` | `7791cce3628036ffc59f187fbf5407e413328133e50b3ce59bb49793ec9e22a1` |
+
+The historical import `docs/rstest-bdd-v0-5-0-migration-guide.md` is unchanged
+at SHA-256 `508d5b55cb2025915ced366b917a2327e572a6aa920fd290684b858b7afa2abc`.
+Relative links in the imported v0.6.0 migration guide point to sibling upstream
+documents that are not vendored here: `adr-006-fallible-scenario-functions.md`,
+`adr-007-harness-context-injection.md`,
+`adr-009-consistent-implicit-fixture-name-normalization.md`,
+`developers-guide.md`, and `rstest-bdd-design.md`. They are retained
+byte-for-byte per the existing import policy; the v0.6.1 users' guide has no
+relative file links beyond in-document anchors. Both vendored files are
+excluded from local formatting edits; any Markdown or spelling finding is
+handled with a narrow documented exception rather than editing the upstream
+text.
+
+Resolve the annotated `v0.6.1` tag to its peeled commit, extract
+`docs/users-guide.md` and `docs/v0-6-0-migration-guide.md` from that commit,
+and copy them byte-for-byte to `docs/rstest-bdd-users-guide.md` and
+`docs/rstest-bdd-v0-6-0-migration-guide.md`. Verify the SHA-256 of each copy
+and record source commit, upstream paths, destinations, checksums, and the
+relative-link mapping in this plan. Keep the v0.5.0 guide unchanged. Update
+`docs/contents.md` to describe the updated guides if required.
+
+Acceptance: both files match the pinned commit's checksums; no local edits are
+made to the vendored text. `git diff --stat` shows only the expected updates.
+
+### `EP-M2` Align dependencies to published 0.6.1
+
+Change the three manifests' `rstest-bdd`, `rstest-bdd-macros`, and
+`rstest-bdd-harness-gpui` requirements to caret `0.6.1`. Run one targeted
+`cargo update` for the family, then verify all six family packages resolve to
+`0.6.1` and inspect any transitive churn. Update the developers' guide version
+strings from `0.6.0` to `0.6.1` where they describe the current dependency, not
+historical migration notes.
+
+Acceptance: locked metadata and trees show `0.6.1` for all family members;
+`cargo check` limited to the workspace succeeds (as part of a later gate if
+appropriate); any non-family changes are explained.
+
+### `EP-M3` Qualify patch changes and Gauss contracts
+
+Evaluate every `0.6.1` patch item against the repository:
+
+1. Outline placeholders and single-pass substitution.
+2. DocString media type stripping and dedent.
+3. Outlines with data tables and all-empty Examples rows.
+4. Tag filters and copied examples with private test macros.
+5. Fallible fixtures and aliased `Result` behaviour.
+
+Record exact negative searches for inapplicable items (no Scenario Outlines, no
+DocStrings, no data tables, no tags, no `scenarios!`, no custom harnesses, no
+`insert_value` callers). Add focused regression tests only where the repository
+has an affected local contract. Retain the `gauss-test-macros` workaround and
+document why. Run the Result alias positive and negative controls, including
+temporary mutations and restoration. Exercise GPUI shell/chrome, selection,
+history, tool FSM, file dialogs, localization/widget audit, and architecture
+suites; verify scenario inventory and that real steps execute; run
+representative repeated/parallel GPUI cases under the current isolation
+strategy.
+
+Acceptance: all patch items have evidenced dispositions; runtime controls fail
+under mutation and pass when restored; GPUI suite results and inventory are
+recorded.
+
+#### Patch disposition record
+
+| Patch change (upstream issue/PR)                                                                               | Search and result                                                                                                                                                                                                                                                                                        | Disposition and local owner                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Undeclared `<name>` stays literal and substitution is single-pass (`#1011` / `#927`-adjacent commit `a5d7234`) | Feature-file search for `Scenario Outline`, `Examples:`, `@` tags, and table rows returned no matches; all 47 first-party feature files use plain `Scenario:` and no Examples tables.                                                                                                                    | Inapplicable to current Gauss; no feature edit. The existing feature text stays literal; no misspelt placeholder can be newly false-green. |
+| DocString media types stripped before dedent (`#931` / `a4967de`)                                              | Feature-file search for triple quotes and triple-backtick fences returned no matches; source search for docstring handling and prefix stripping found only unrelated SVG/colour/Make parsers, no step-side stripping.                                                                                    | Inapplicable; no manual stripping to remove and no DocString local contract.                                                               |
+| Outlines with data tables and all-empty Examples rows (`#927` / `7190e69`, `8db2ed2`)                          | Same feature search found no `Scenario Outline`, `Examples:`, or table rows. `Background:` appears only in `tests/features/i18n.feature`, `tests/features/widget_capability_audit.feature`, and `crates/gauss-core/tests/features/command.feature`; each Background is prose-only Gherkin with no table. | Inapplicable; existing scenarios are ordinary `Scenario:` declarations and execute unchanged.                                              |
+| Punctuated tag filters (`#929` / `176402f`)                                                                    | Feature search found no `@` tag lines; Rust source search found only plain `#[scenario]` forms with path/name/harness and no tag filter.                                                                                                                                                                 | Inapplicable; no tag selection or copied tag examples to change.                                                                           |
+| Private `rstest_bdd_test_macros` removed from examples (`#956` / `a2cf640`)                                    | Source search for `rstest_bdd_test_macros` and `allow_fixture_expansion_lints` found only the local `gauss_test_macros::allow_fixture_expansion_lints` shim; no private upstream macro or dev-dependency.                                                                                                | Not copied; retain the repository-local `gauss_test_macros` shim (D2), which fixes a different `rstest` fixture expansion false positive.  |
+| Tokio harness multi-poll async await (`4d2e909`)                                                               | Source search for `TokioHarness`, `runtime =`, and async step functions found no Tokio harness, runtime alias, or async step; `Cargo.toml` has no Tokio dependency.                                                                                                                                      | Inapplicable; do not adopt `TokioHarness` (D3).                                                                                            |
+| GPUI harness re-exports `RunMode` (`4d2e909`)                                                                  | Published `rstest-bdd-harness-gpui 0.6.1` source differs from 0.6.0 only by the `RunMode` re-export; its `GpuiHarness` implementation still calls `request.run(context)` and retains the `ContextCleanup` guard.                                                                                         | No local API adoption needed; `#[from(rstest_bdd_harness_context)]` and `GpuiHarness` remain unchanged.                                    |
+| Fallible fixtures and aliased `Result` classification                                                          | `crates/gauss-core/tests/result_alias_bdd.rs` and `tests/features/result_alias_classification.feature` retain one `Ok(AliasSentinel)` injection scenario and one `#[should_panic]` `Err` propagation scenario through `TestSupportResult`.                                                               | Affected local contract; preserved and scheduled for positive/negative runtime controls in EP-M3.                                          |
+| Validation features                                                                                            | `Cargo.toml`, `crates/gauss-core/Cargo.toml`, `crates/gauss-svg/Cargo.toml` contain no `compile-time-validation` feature overrides; no validation features are disabled.                                                                                                                                 | Retain current feature set unchanged.                                                                                                      |
+| Scenario/Examples selection and discovered private macros                                                      | Source search for scenario, step, and `scenarios!` attributes found 179 `#[scenario]` attributes and 591 step attributes outside the historical snippet; no `scenarios!` selection or tag filtering.                                                                                                     | No scenario selection changes; inventory is unchanged.                                                                                     |
+
+No new BDD feature is added in this migration, consistent with the existing
+"reuse existing features" rule: none of the patch changes has an affected local
+Gherkin contract, and the alias contract already has a pinned feature. If a
+future change introduces an Outline, DocString, data table, or tag filter, the
+focused regression belongs in the owning crate's `tests/features/` next to its
+step bindings, with the missing inline examples above.
+
+### `EP-M4` Reconcile documentation and run final gates
+
+Update `docs/developers-guide.md` for the verified `0.6.1` behaviour and the
+current tree, reconciling the text with PR #337 without absorbing its work.
+Update `docs/contents.md` if needed, and record the outcomes in this plan. Run
+the gates sequentially with logs:
+
+```sh
+set -o pipefail
+make check-fmt 2>&1 | tee /tmp/check-fmt-$(basename "$PWD").out
+make lint 2>&1 | tee /tmp/lint-$(basename "$PWD").out
+make typecheck 2>&1 | tee /tmp/typecheck-$(basename "$PWD").out
+make test 2>&1 | tee /tmp/test-$(basename "$PWD").out
+make markdownlint 2>&1 | tee /tmp/markdownlint-$(basename "$PWD").out
+make spelling 2>&1 | tee /tmp/spelling-$(basename "$PWD").out
+make nixie 2>&1 | tee /tmp/nixie-$(basename "$PWD").out
+```
+
+Also run any locked/CI-specific checks defined by the repository/CI and record
+unavailable checks. Acceptance: all applicable gates exit 0 on the final head,
+or any failure is diagnosed and fixed rather than waived.
+
+### `EP-M5` Delivery
+
+Commit in coherent milestones, push the branch, open a draft PR referencing
+issue #398 and this ExecPlan, run the requested CodeRabbit review after the
+major milestone, and shepherd the PR to equilibrium per the babysitting
+workflow. Leave merge and release decisions to the maintainer unless the
+babysitting instruction explicitly authorizes merge at equilibrium.
+
+## Milestones and plateaus
+
+- `EP-M1` outcome: vendored guides refreshed and provenance recorded.
+  Requirements: `REQ-DOCS`. Acceptance: checksums and diff.
+- `EP-M2` outcome: all manifests and lockfile aligned on published `0.6.1`.
+  Requirements: `REQ-RELEASES`. Acceptance: locked metadata and tree evidence.
+- `EP-M3` outcome: patch dispositions and runtime qualifications complete.
+  Requirements: `REQ-PATCH`, `REQ-ALIAS`, `REQ-GPUI`. Acceptance: tests,
+  mutations, and logs.
+- `EP-M4` outcome: docs reconciled and sequential gates green.
+  Requirements: `REQ-GATES`. Acceptance: gate logs on final head.
+- `EP-M5` outcome: draft PR open and shepherded.
+  Requirements: `REQ-PR`. Acceptance: PR URL and review status.
+
+## Concrete steps
+
+Working directory: repository worktree root.
+
+```sh
+git show 8af5c213384660dba3ce095386d735974b899d62:docs/users-guide.md
+git show 8af5c213384660dba3ce095386d735974b899d62:docs/v0-6-0-migration-guide.md
+cargo update -p rstest-bdd -p rstest-bdd-macros -p rstest-bdd-harness \
+  -p rstest-bdd-harness-gpui -p rstest-bdd-patterns -p rstest-bdd-policy
+cargo metadata --locked --format-version 1
+cargo tree --locked --workspace --all-features -i rstest-bdd
+cargo nextest run -p gauss-core --test result_alias_bdd
+```
+
+Record each command's result in `Artefacts and notes` as it completes.
+
+## Validation and acceptance
+
+- `cargo metadata --locked` and `cargo tree --locked` prove every family
+  package is `0.6.1`.
+- `make check-fmt`, `make lint`, `make typecheck`, `make test`,
+  `make markdownlint`, `make spelling`, and `make nixie` pass on the final
+  head; exact results are recorded.
+- The Result alias positive and negative controls pass, and temporary
+  mutations produce the expected failures before restoration.
+- GPUI behavioural suites execute the expected scenarios and the inventory is
+  reconciled.
+
+## Idempotence and recovery
+
+Documentation extraction is idempotent: re-running `git show` overwrites the
+two vendored files with the same bytes. Cargo updates can be retried with the
+same targeted package list. Temporary mutation tests are reverted with
+`git checkout -- <file>` and verified with `git diff`; they are never committed.
+
+## Artefacts and notes
+
+Baseline reconnaissance (2026-12-28, commit
+`a070fa1f2820a794cb95910163ad2ef2479bbfac`):
+
+- Compiler: `rustc 1.99.1 (58cf8f9c3 2026-10-13)`, `cargo 1.99.1`.
+- Family lock versions: all six at `0.6.0`; `gpui 0.2.2`; `rstest 0.29.0`.
+- Inventory: 48 feature files, 184 `#[scenario]` attributes, 85
+  `GpuiHarness` scenarios, 603 step functions, 54 integration targets
+  (`harness_gpui_bdd=29`, `raw_structural_gpui=5`, `non_gpui_bdd=5`,
+  `other_integration=15`, `gpui_target=34`), one `#[ignore]` in
+  `tests/gpui_shell_window_controls.rs`.
+- Patch-change search: no `Scenario Outline`, `Examples:`, `"""` or
+  triple-backtick DocStrings, `#[datatable]`/`datatable`, Gherkin `@` tags,
+  `scenarios!`, `runtime =`, custom `HarnessAdapter`, `insert_value`,
+  `record_bypassed_steps`, or `rstest_bdd_test_macros` in first-party files.
+- Upstream `v0.6.1` tag: annotated tag object
+  `6a5077b30b3b27edf45621d4afd404752a84de9c`, peeled commit
+  `8af5c213384660dba3ce095386d735974b899d62`.
+
+Post-migration graph evidence (2026-12-28):
+
+- `cargo metadata --locked --format-version 1` reports all six family packages
+  at `0.6.1` (`rstest-bdd`, `rstest-bdd-harness`, `rstest-bdd-harness-gpui`,
+  `rstest-bdd-macros`, `rstest-bdd-patterns`, `rstest-bdd-policy`), with
+  `gpui 0.2.2`, `rstest 0.29.0`, `rstest_macros 0.29.1`, and
+  `serial_test 4.0.1`. No family package resolves below `0.6.1`.
+- `cargo tree --locked --workspace --all-features -i rstest-bdd` and
+  `cargo tree --locked --workspace --no-default-features -i rstest-bdd` both
+  resolve the family consistently at `0.6.1`.
+- The targeted update changed only the six family entries in `Cargo.lock`;
+  the other 324 locked packages were unchanged.
+- The manifest requirements are caret `0.6.1` in `Cargo.toml`,
+  `crates/gauss-core/Cargo.toml`, and `crates/gauss-svg/Cargo.toml`.
+- The current toolchain remains pinned in `rust-toolchain.toml` at `1.99.1`;
+  upstream's declared floor is Rust 1.88.
+
+Validation notes (2026-12-28 to 2026-12-29):
+
+- `make check-fmt` exited 0 after narrowing the Makefile guide filter to the
+  migration guide only: 79 files left unchanged.
+- `make markdownlint` passed (including `make spelling` and the 23 inventory
+  pytest checks), `make nixie` passed, `make workflow-contracts` exited 0,
+  `make interrogate` passed with 100% coverage, `make
+  spelling-exceptions-test` passed 116 tests, and `make
+  release-publish-intent-test` passed 21 tests. Logs are under `/tmp`.
+- A focused `cargo test --test runner_contract` attempt did not reach a test
+  result: it waited in the shared compile-admission queue and timed out with no
+  test failure. No compiler admission setting was bypassed. A `cargo nextest
+  run -p gauss-core --test result_alias_bdd` run is queued behind the same
+  healthy compile-admission pool.
+- No commits, push, or PR have been created yet; `EP-M3` runtime controls and
+  the final sequential gate run are still outstanding.
+
+## Interfaces and dependencies
+
+Authorized dependencies are the published crates.io `0.6.1` family already in
+use: `rstest-bdd`, `rstest-bdd-macros`, `rstest-bdd-harness-gpui`, plus their
+transitive `rstest-bdd-harness`, `rstest-bdd-patterns`, and
+`rstest-bdd-policy`. Requirements remain caret `0.6.1` in the three existing
+manifests. No new dependency, public Rust interface, or feature flag is
+introduced.
+
+## Revision note
+
+- 2026-12-28: Initial plan created after baseline reconnaissance; status set to
+  IN PROGRESS because the user authorized end-to-end implementation and
+  delivery.
