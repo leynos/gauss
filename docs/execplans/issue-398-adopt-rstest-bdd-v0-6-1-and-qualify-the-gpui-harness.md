@@ -116,10 +116,15 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   `rstest 0.29.0` and `rstest_macros 0.29.1`, and both all-features and
   default-feature trees agree.
 - [ ] `EP-M3` Qualify patch behaviour, Result alias controls, and GPUI harness.
-  Patch dispositions and negative searches are recorded below; runtime tests
-  remain pending because the shared compile-admission queue timed out a focused
-  test attempt.
-- [ ] `EP-M4` Reconcile documentation and run final sequential gates.
+  Patch dispositions, negative searches, Result alias positive/negative
+  controls, accessibility regression control, and GPUI scenario qualification
+  are recorded below. The remaining three slow trybuild tests did not finish
+  within the background command time limit during the full nextest run.
+- [ ] `EP-M4` Reconcile documentation and run final sequential gates. The
+  developers' guide and plan are reconciled; `make typecheck`, `make check-fmt`,
+  `make markdownlint`, and the earlier Markdown/document gates are recorded
+  below, while the full `make lint` and final `make test` runs remain pending
+  behind the shared compile-admission queue.
 - [ ] `EP-M5` Push, open the draft PR, and drive it to equilibrium.
 
 ## Surprises & discoveries
@@ -155,25 +160,27 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   `a070fa1`, and PR #398 does not exist yet.
 - Observation: reconciling the 204 `Scenario:` names in the 47 first-party
   feature files against Rust bindings found 179 `#[scenario]` attributes (85
-  with `GpuiHarness`), of which 177 declare an explicit `name =` selector, one
-  is the template in
-  `crates/gauss-core/tests/select_tool_bdd/scenario_bindings.rs` instantiated
-  14 times, and one is the selectorless
+  with `GpuiHarness`), of which 178 declare `name =`: 177 literal selectors and
+  the template in
+  `crates/gauss-core/tests/select_tool_bdd/scenario_bindings.rs` with
+  `name = $name`, instantiated 14 times. One attribute is the selectorless
   `#[scenario("tests/features/widget_capability_audit.feature")]` in
   `tests/widget_capability_audit_bdd/main.rs`. Under `rstest-bdd-macros` 0.5.0
   through 0.6.1, a selectorless scenario binds only the first matching scenario
   in the feature, so only `Phase 1 toolbar tools are catalogued` executes and
   the other 12 scenarios in that feature are unbound. The executed scenario
-  count is therefore 190 (176 named literal bindings, 14 macro instantiations,
-  and one selectorless first scenario); all 50 unique step phrases in the
-  feature have step definitions. Static inspection of the unbound assertions
-  against `src/ui/widget_audit/` found latent mismatches: the binding expects
-  British-spelled alignment labels while the inventory uses US spellings; the
-  history-panel scenario expects Undo, Redo, and Clear History controls that
-  the inventory does not list; and the canvas text-editor scenario expects Text
-  Insertion and Text Selection controls that the inventory does not list.
-  Binding them would expose pre-existing product and test drift outside issue
-  #398's patch-qualification scope; D8 records the gap instead.
+  count is therefore 192 (177 named literal bindings, 14 macro instantiations,
+  and the one selectorless first scenario), and every one of those 192 bound
+  scenario functions appears as passing in the full nextest log. All 50 unique
+  step phrases in the feature have step definitions. Static inspection of the
+  unbound assertions against `src/ui/widget_audit/` found latent mismatches:
+  the binding expects British-spelled alignment labels while the inventory uses
+  US spellings; the history-panel scenario expects Undo, Redo, and Clear
+  History controls that the inventory does not list; and the canvas text-editor
+  scenario expects Text Insertion and Text Selection controls that the
+  inventory does not list. Binding them would expose pre-existing product and
+  test drift outside issue #398's patch-qualification scope; D8 records the gap
+  instead.
 
 ## Decision log
 
@@ -618,11 +625,17 @@ Validation notes (2026-12-28 to 2026-12-29):
   Logs are under `/tmp`.
 - A focused `cargo test --test runner_contract` attempt did not reach a test
   result: it waited in the shared compile-admission queue and timed out with no
-  test failure. No compiler admission setting was bypassed. A
-  `cargo nextest run -p gauss-core --test result_alias_bdd` run is queued
-  behind the same healthy compile-admission pool.
-- No commits, push, or PR have been created yet; `EP-M3` runtime controls and
-  the final sequential gate run are still outstanding.
+  test failure. No compiler admission setting was bypassed.
+- `make typecheck` exited 0 on commit `3eb3efc` (log
+  `/tmp/typecheck-issue398.out`): the workspace, all targets, and all features
+  checked successfully in 52m 07s.
+- `make check-fmt` exited 0 with 79 Markdown files unchanged (log
+  `/tmp/check-fmt-issue398-runtime.out`), and `make markdownlint` exited 0 with
+  80 files and 0 issues, including the spelling gate and 23 inventory pytest
+  checks (log `/tmp/markdownlint-issue398-runtime.out`), both after the latest
+  plan update.
+- `make lint` was started on the current head and had not completed when this
+  note was written; its progress log is `/tmp/lint-issue398.out`.
 
 Runtime qualification (2026-12-29):
 
