@@ -136,12 +136,12 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   inapplicable to current Gauss; this is recorded as negative evidence.
 - Observation: raw `mdtablefix --check --git --include-untracked` rejects the
   byte-for-byte upstream v0.6.0 migration guide at its v0.6.1 async paragraph,
-  reporting `+2 -2`; direct `mdtablefix --check` passes the v0.6.1 users'
-  guide unchanged. `mdtablefix 0.6.1` has `--list-files` but no per-file
-  ignore and cannot combine `--git` with explicit file arguments. Impact: the
-  Makefile filters only the migration guide from the selection without editing
-  vendored bytes; the build-standard source grant and fixture environment clear
-  lists were extended for the exact new Make variable line.
+  reporting `+2 -2`; direct `mdtablefix --check` passes the v0.6.1 users' guide
+  unchanged. `mdtablefix 0.6.1` has `--list-files` but no per-file ignore and
+  cannot combine `--git` with explicit file arguments. Impact: the Makefile
+  filters only the migration guide from the selection without editing vendored
+  bytes; the build-standard source grant and fixture environment clear lists
+  were extended for the exact new Make variable line.
 - Observation: the upstream `mdtablefix` 0.6.0 source already contained both
   `--list-files` and `--include-untracked`; the Make comment therefore records
   0.6.0 as the minimum, while CI pins 0.6.1.
@@ -309,7 +309,7 @@ mutations.
 ### Axioms (trusted, not verified here)
 
 - `AXIOM-PUBLISHED`: crates.io `0.6.1` package contents match the tagged
-  release; Cargo's registry checksum verification covers artifact integrity.
+  release; Cargo's registry checksum verification covers artefact integrity.
 - `AXIOM-GPUI`: `gpui 0.2.2` `TestAppContext` and window-handle semantics are
   as documented by the vendored/published crate.
 - `AXIOM-UPSTREAM`: upstream's documented `0.6.1` patch behaviour matches the
@@ -580,14 +580,14 @@ Validation notes (2026-12-28 to 2026-12-29):
   migration guide only: 79 files left unchanged.
 - `make markdownlint` passed (including `make spelling` and the 23 inventory
   pytest checks), `make nixie` passed, `make workflow-contracts` exited 0,
-  `make interrogate` passed with 100% coverage, `make
-  spelling-exceptions-test` passed 116 tests, and `make
-  release-publish-intent-test` passed 21 tests. Logs are under `/tmp`.
+  `make interrogate` passed with 100% coverage, `make spelling-exceptions-test`
+  passed 116 tests, and `make release-publish-intent-test` passed 21 tests.
+  Logs are under `/tmp`.
 - A focused `cargo test --test runner_contract` attempt did not reach a test
   result: it waited in the shared compile-admission queue and timed out with no
-  test failure. No compiler admission setting was bypassed. A `cargo nextest
-  run -p gauss-core --test result_alias_bdd` run is queued behind the same
-  healthy compile-admission pool.
+  test failure. No compiler admission setting was bypassed. A
+  `cargo nextest run -p gauss-core --test result_alias_bdd` run is queued
+  behind the same healthy compile-admission pool.
 - No commits, push, or PR have been created yet; `EP-M3` runtime controls and
   the final sequential gate run are still outstanding.
 
