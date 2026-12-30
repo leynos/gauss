@@ -8,6 +8,7 @@ repositories in temporary directories.
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import sys
 import typing as typ
@@ -59,29 +60,57 @@ def test_git_environment_drops_redirection_variable(
     )
 
 
-@pytest.mark.parametrize(
-    "variable",
-    ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"],
-)
-def test_git_redirection_variables_do_not_redirect_the_guard(
+@dataclasses.dataclass
+class _GuardEnvironment:
+    """The wrapper, temporary tree, patcher, and capture for one guard case."""
+
+    module: types.ModuleType
+    tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch
+    capsys: pytest.CaptureFixture[str]
+
+
+@pytest.fixture(name="guard_environment")
+def guard_environment_fixture(
     module: types.ModuleType,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    variable: str,
-) -> None:
-    """An ambient Git redirection variable must not hide a paused worktree."""
+) -> _GuardEnvironment:
+    """Bundle the guard test's shared fixtures into one case object."""
+    return _GuardEnvironment(module, tmp_path, monkeypatch, capsys)
+
+
+def _paused_worktree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Path, Path]:
+    """Create and enter a paused worktree beside an idle repository."""
     worktree = tmp_path / "worktree"
     idle = tmp_path / "idle"
     worktree.mkdir()
     idle.mkdir()
     git(worktree, "init")
     git(idle, "init")
-    target = worktree / "a.md"
-    target.write_text(conflicted(), encoding="utf-8")
+    (worktree / "a.md").write_text(conflicted(), encoding="utf-8")
     write_merge_head(worktree)
     monkeypatch.chdir(worktree)
-    monkeypatch.setenv(variable, str(idle / ".git"))
+    return worktree, idle
+
+
+@pytest.mark.parametrize(
+    "variable",
+    ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"],
+)
+def test_git_redirection_variables_do_not_redirect_the_guard(
+    guard_environment: _GuardEnvironment,
+    variable: str,
+) -> None:
+    """An ambient Git redirection variable must not hide a paused worktree."""
+    module = guard_environment.module
+    tmp_path = guard_environment.tmp_path
+    worktree, idle = _paused_worktree(tmp_path, guard_environment.monkeypatch)
+    target = worktree / "a.md"
+    guard_environment.monkeypatch.setenv(variable, str(idle / ".git"))
     executable, _record = formatter(
         tmp_path,
         {
@@ -98,7 +127,7 @@ def test_git_redirection_variables_do_not_redirect_the_guard(
     )
 
     assert status == ERROR_STATUS, "the paused worktree must still be guarded"
-    assert "refusing to rewrite a.md" in capsys.readouterr().err, (
+    assert "refusing to rewrite a.md" in guard_environment.capsys.readouterr().err, (
         "the guard must inspect the worktree's repository"
     )
     assert target.read_bytes() == conflicted().encode(), (

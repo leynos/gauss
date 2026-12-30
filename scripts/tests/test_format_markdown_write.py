@@ -11,6 +11,7 @@ recheck that discards the temporary file on refusal.
 
 from __future__ import annotations
 
+import dataclasses
 import typing as typ
 from pathlib import Path
 
@@ -153,23 +154,47 @@ def test_a_drifting_conflicted_file_is_refused_during_a_pause(
     )
 
 
+@dataclasses.dataclass
+class _PauseEnvironment:
+    """The wrapper, temporary tree, patcher, and capture for one pause case."""
+
+    module: types.ModuleType
+    tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch
+    capsys: pytest.CaptureFixture[str]
+
+
+@pytest.fixture(name="pause_environment")
+def pause_environment_fixture(
+    module: types.ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> _PauseEnvironment:
+    """Bundle the pause test's shared fixtures into one case object."""
+    return _PauseEnvironment(module, tmp_path, monkeypatch, capsys)
+
+
+def _paused_repository(tmp_path: Path, entry: str) -> Path:
+    """Create a repository paused on an operation and conflicted Markdown."""
+    git(tmp_path, "init")
+    (tmp_path / "a.md").write_text(conflicted(), encoding="utf-8")
+    (tmp_path / ".git" / entry).write_text("paused\n", encoding="utf-8")
+    return tmp_path / "a.md"
+
+
 @pytest.mark.parametrize(
     "entry",
     ["MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD"],
 )
 def test_each_paused_operation_entry_refuses_a_conflicted_rewrite(
-    module: types.ModuleType,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    pause_environment: _PauseEnvironment,
     entry: str,
 ) -> None:
     """Every Git pause entry protects conflicted Markdown from rewrite."""
-    git(tmp_path, "init")
-    target = tmp_path / "a.md"
-    target.write_text(conflicted(), encoding="utf-8")
-    (tmp_path / ".git" / entry).write_text("paused\n", encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
+    tmp_path = pause_environment.tmp_path
+    target = _paused_repository(tmp_path, entry)
+    pause_environment.monkeypatch.chdir(tmp_path)
     executable, _record = formatter(
         tmp_path,
         {
@@ -178,10 +203,12 @@ def test_each_paused_operation_entry_refuses_a_conflicted_rewrite(
         },
     )
 
-    status = module.run(["--wrap"], mode="in-place", formatter=executable, vendor=())
+    status = pause_environment.module.run(
+        ["--wrap"], mode="in-place", formatter=executable, vendor=()
+    )
 
     assert status == ERROR_STATUS, f"{entry} must fail a guarded rewrite"
-    assert "refusing to rewrite a.md" in capsys.readouterr().err, (
+    assert "refusing to rewrite a.md" in pause_environment.capsys.readouterr().err, (
         f"{entry} refusal must name the declined file"
     )
     assert target.read_bytes() == conflicted().encode(), (
