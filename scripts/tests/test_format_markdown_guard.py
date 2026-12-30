@@ -209,7 +209,7 @@ def test_a_stalled_in_place_formatter_times_out(
     target = tmp_path / "a.md"
     target.write_text("|A|B|\n|---|---|\n|1|2|\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    executable, _record = formatter(
+    executable, record = formatter(
         tmp_path,
         {
             "--git": response(0, stdout="a.md\n"),
@@ -223,8 +223,11 @@ def test_a_stalled_in_place_formatter_times_out(
 
     assert status == ERROR_STATUS, "a stalled in-place formatter must fail the run"
     diagnostic = capsys.readouterr().err
-    assert "timed out" in diagnostic, (
-        f"the timeout must be reported in place: {diagnostic!r}"
+    assert f"{executable} a.md: timed out" in diagnostic, (
+        f"the path-specific formatter timeout must be reported: {diagnostic!r}"
+    )
+    assert ["--wrap", "--", "a.md"] in calls(record), (
+        "the print-mode invocation must have started before timing out"
     )
     assert target.read_text(encoding="utf-8") == "|A|B|\n|---|---|\n|1|2|\n", (
         "a stalled formatter must leave the target bytes unchanged"

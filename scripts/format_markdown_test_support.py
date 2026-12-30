@@ -99,7 +99,27 @@ def delayed(
     scripted: dict[str, object],
     seconds: float,
 ) -> dict[str, object]:
-    """Return a scripted response that stalls for seconds before answering."""
+    """Return a scripted response that stalls for seconds before answering.
+
+    Parameters
+    ----------
+    scripted
+        A response mapping produced by :func:`response`.
+    seconds
+        Seconds the stub sleeps before writing its scripted result.
+
+    Returns
+    -------
+    dict[str, object]
+        A copy of ``scripted`` carrying the ``sleep`` delay.
+
+    Examples
+    --------
+    ```python
+    stalling = delayed(response(0, stdout="a.md\\n"), 5)
+    assert stalling["sleep"] == 5
+    ```
+    """
     return {**scripted, "sleep": seconds}
 
 

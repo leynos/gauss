@@ -750,6 +750,12 @@ Validation notes (2026-12-28 to 2026-12-29):
   Windows. `make format-markdown-test` passed with 24 pytest tests;
   `make interrogate` passed at 100% over 195 definitions; `cs check` reports
   10.00 for the wrapper modules and classifier test.
+- Fourth repair (2026-12-30): local CodeRabbit review requested structured
+  public docstrings for `delayed` and `validate_rules`, and a stronger in-place
+  timeout assertion that proves the print-mode formatter invocation started and
+  names the path. Both helpers now document parameters, returns or raises, and
+  examples; the timeout test matches `{formatter} a.md: timed out` and retains
+  the call record. `make format-markdown-test` passed with 24 pytest tests.
 
 Runtime qualification (2026-12-29):
 
@@ -825,3 +831,7 @@ introduced.
   300-second timeout to Git and formatter subprocesses with diagnostic errors,
   and removes a carriage return before the newline only on Windows; the wrapper
   test suite has 24 pytest tests.
+- 2026-12-30 (fourth repair): local CodeRabbit review asked for structured
+  public docstrings on `delayed` and `validate_rules`, and for the in-place
+  timeout test to assert the path-specific diagnostic and the recorded
+  print-mode call; all three were addressed.

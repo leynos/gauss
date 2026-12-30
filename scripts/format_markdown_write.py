@@ -74,6 +74,23 @@ def validate_rules(rules: cabc.Sequence[str]) -> None:
     The formatter is always run over an explicit path in print mode, so a
     forwarded execution or selection option such as `--in-place` could change
     its mode outside this module's write-boundary guard.
+
+    Parameters
+    ----------
+    rules
+        The formatter flags forwarded from the wrapper's command line.
+
+    Raises
+    ------
+    GuardError
+        If any rule is not one of the formatter's formatting flags.
+
+    Examples
+    --------
+    ```python
+    validate_rules(["--wrap", "--renumber"])
+    validate_rules(["--in-place"])  # raises GuardError
+    ```
     """
     for rule in rules:
         if rule not in _FORMATTING_RULES:
