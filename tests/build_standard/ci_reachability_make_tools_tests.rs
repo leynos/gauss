@@ -249,7 +249,11 @@ fn uv_accepts_only_the_markdown_formatter_route(#[case] command: &[&str], #[case
     words.extend_from_slice(command);
     let result = classify_words(&owned_words(&words), false);
     if accepted {
-        assert_eq!(result, Ok(Route::NonSuite));
+        assert_eq!(
+            result,
+            Ok(Route::NonSuite),
+            "expected a reviewed non-suite route for {command:?}"
+        );
     } else {
         assert!(result.is_err(), "unexpected route for {command:?}");
     }

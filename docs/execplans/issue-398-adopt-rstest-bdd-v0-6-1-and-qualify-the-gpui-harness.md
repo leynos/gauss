@@ -717,7 +717,7 @@ Validation notes (2026-12-28 to 2026-12-29):
   `make check-fmt`, `make spelling`, `make workflow-contracts`,
   `make interrogate`, and `make lint`; its `mdtablefix` version pin is `0.6.1`.
 - Repair validation after the local CodeRabbit findings (2026-12-30):
-  `make format-markdown-test` (ruff format, ruff check, and 9 pytest tests)
+  `make format-markdown-test` (ruff format, ruff check, and 11 pytest tests)
   passed; `make interrogate` passed at 100% coverage for both new scripts;
   `make check-fmt` passed (79 files left unchanged); `make markdownlint` passed
   (80 files, 0 issues, including `make spelling` and 23 inventory pytest
@@ -725,7 +725,7 @@ Validation notes (2026-12-28 to 2026-12-29):
   `cargo nextest run --profile default --test runner_contract --all-features`
   passed 505/505; `make lint` passed; `make typecheck` passed; `make test`
   passed 1498/1498 nextest tests (1 skipped) with all doctests passing and the
-  9 wrapper pytest tests; `make nixie` and `make workflow-contracts` passed.
+  11 wrapper pytest tests; `make nixie` and `make workflow-contracts` passed.
   Repair logs use the branch template
   `/tmp/<action>-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`.
 

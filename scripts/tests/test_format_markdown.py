@@ -229,6 +229,27 @@ def test_the_formatter_exit_status_is_relayed_unchanged(
     assert status == 1, "the formatter's drift status must be relayed"
 
 
+def test_in_place_relays_the_formatter_exit_status(
+    module: types.ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An in-place failure status comes from the formatter, not a wrapper default."""
+    _git(tmp_path, "init")
+    monkeypatch.chdir(tmp_path)
+    formatter, _record = _formatter(
+        tmp_path,
+        {
+            "--git": _response(0, stdout="a.md\n"),
+            "--in-place": _response(3, stderr="formatter failure\n"),
+        },
+    )
+
+    status = module.run([], mode="in-place", formatter=formatter, vendor=())
+
+    assert status == 3, "the in-place formatter status must be relayed"
+
+
 def test_a_drifting_conflicted_file_is_refused_during_a_pause(
     module: types.ModuleType,
     tmp_path: Path,
@@ -261,6 +282,41 @@ def test_a_drifting_conflicted_file_is_refused_during_a_pause(
     )
     assert ["--in-place", "--", "a.md"] not in _calls(record), (
         "the formatter must not be asked to rewrite the refused file"
+    )
+
+
+def test_a_failed_guard_probe_stops_without_rewriting(
+    module: types.ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A guard probe that cannot diagnose drift must fail closed."""
+    _git(tmp_path, "init")
+    conflicted = tmp_path / "a.md"
+    conflicted.write_text(_CONFLICTED, encoding="utf-8")
+    _write_merge_head(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    formatter, record = _formatter(
+        tmp_path,
+        {
+            "--git": _response(0, stdout="a.md\n"),
+            "--check": _response(2, stderr="probe failed\n"),
+            "--in-place": _response(0),
+        },
+    )
+
+    status = module.run([], mode="in-place", formatter=formatter, vendor=())
+
+    assert status == _ERROR_STATUS, "a failed guard probe must fail the run"
+    assert "probe failed" in capsys.readouterr().err, (
+        "the failed probe diagnostic must reach the user"
+    )
+    assert conflicted.read_bytes() == _CONFLICTED.encode(), (
+        "the conflicted file bytes must remain unchanged"
+    )
+    assert not any(call[0] == "--in-place" for call in _calls(record)), (
+        "the formatter must not rewrite after a failed guard probe"
     )
 
 
