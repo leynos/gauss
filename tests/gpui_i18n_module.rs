@@ -337,10 +337,8 @@ mod tests {
             panic!("{DELIBERATE_PANIC}");
         });
         let failing = ScenarioRunRequest::new(metadata(), runner);
-        let payload = catch_unwind(AssertUnwindSafe(|| {
-            let _ = GpuiHarness::new().run(failing);
-        }))
-        .expect_err("the failing GPUI scenario must propagate its panic");
+        let payload = catch_unwind(AssertUnwindSafe(|| GpuiHarness::new().run(failing).is_ok()))
+            .expect_err("the failing GPUI scenario must propagate its panic");
         assert_deliberate_panic(&*payload);
         assert!(
             with_state(|state| state.shell.is_none()),
