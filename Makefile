@@ -81,10 +81,13 @@ RELEASE_PUBLISH_INTENT_TESTS = \
 # paused-operation conflict guard while excluding the vendored upstream guide.
 FORMAT_MARKDOWN_FILES = \
 	scripts/format_markdown.py \
-	scripts/format_markdown_write.py \
+	scripts/format_markdown_markers.py \
 	scripts/format_markdown_test_support.py \
+	scripts/format_markdown_write.py \
 	scripts/tests/test_format_markdown.py \
 	scripts/tests/test_format_markdown_guard.py \
+	scripts/tests/test_format_markdown_markers.py \
+	scripts/tests/test_format_markdown_pause.py \
 	scripts/tests/test_format_markdown_write.py \
 	scripts/tests/test_format_markdown_write_post_temp.py
 FORMAT_MARKDOWN_TESTS = \

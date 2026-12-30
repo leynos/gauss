@@ -142,6 +142,8 @@ const REVIEWED_PYTEST_SCRIPTS: &[&[&str]] = &[
     &[
         "scripts/tests/test_format_markdown.py",
         "scripts/tests/test_format_markdown_guard.py",
+        "scripts/tests/test_format_markdown_markers.py",
+        "scripts/tests/test_format_markdown_pause.py",
         "scripts/tests/test_format_markdown_write.py",
         "scripts/tests/test_format_markdown_write_post_temp.py",
     ],
@@ -178,10 +180,13 @@ const REVIEWED_RUFF_SOURCES: &[&[&str]] = &[
     ],
     &[
         "scripts/format_markdown.py",
-        "scripts/format_markdown_write.py",
+        "scripts/format_markdown_markers.py",
         "scripts/format_markdown_test_support.py",
+        "scripts/format_markdown_write.py",
         "scripts/tests/test_format_markdown.py",
         "scripts/tests/test_format_markdown_guard.py",
+        "scripts/tests/test_format_markdown_markers.py",
+        "scripts/tests/test_format_markdown_pause.py",
         "scripts/tests/test_format_markdown_write.py",
         "scripts/tests/test_format_markdown_write_post_temp.py",
     ],

@@ -29,6 +29,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from format_markdown_markers import has_conflict_markers
+
 #: The status the wrapper reports when selection, guard, or formatting fails.
 ERROR_STATUS = 2
 #: Seconds allowed for a Git or formatter subprocess before it is stopped.
@@ -46,10 +48,6 @@ _FORMATTING_RULES = frozenset(
         "--headings",
     }
 )
-#: The shortest run that begins a Git conflict marker line.
-_MARKER_RUN = 7
-#: The three marker forms one conflicted hunk carries, in Git's order.
-_MARKERS = ("<", "=", ">")
 #: The entries a Git directory holds only while an operation is paused.
 _IN_PROGRESS = (
     "MERGE_HEAD",
@@ -168,15 +166,6 @@ def git_directory() -> Path:
         message = "git rev-parse --absolute-git-dir named no directory"
         raise GuardError(message)
     return Path(reported)
-
-
-def has_conflict_markers(text: str) -> bool:
-    """Whether text carries all three conflict marker forms at line starts."""
-    lines = text.split("\n")
-    return all(
-        any(line.startswith(marker * _MARKER_RUN) for line in lines)
-        for marker in _MARKERS
-    )
 
 
 def _entry_present(path: Path) -> bool:

@@ -24,10 +24,11 @@ rebase, revert, or cherry-pick could rewrite conflicted Markdown. Make word
 splitting also cannot preserve paths containing spaces or decode the formatter's
 `\\`, `\n`, and `\r` path escaping.
 
-ExecPlan decision D4 records the wrapper chosen for the migration. A
-build-tooling decision that adds a guarded Python write path needs a durable
-design record so future maintainers can see why the Makefile does not call
-`mdtablefix` directly.
+ExecPlan decision D4
+([issue-398 ExecPlan](../execplans/issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.md#decision-log))
+records the wrapper chosen for the migration. A build-tooling decision that
+adds a guarded Python write path needs a durable design record so future
+maintainers can see why the Makefile does not call `mdtablefix` directly.
 
 ## Decision drivers
 

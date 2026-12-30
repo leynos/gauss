@@ -317,39 +317,3 @@ def test_a_symlink_target_is_refused_for_in_place(
         "the refusal must name the symlink"
     )
     assert link.is_symlink(), "the link must remain a symbolic link"
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "A\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> side\nB\n",
-        "top\n<<<<<<< ours\n=======\n>>>>>>> theirs\n",
-    ],
-)
-def test_has_conflict_markers_accepts_complete_marker_set(
-    write_module: types.ModuleType,
-    text: str,
-) -> None:
-    """All three marker forms at line starts identify a conflicted file."""
-    assert write_module.has_conflict_markers(text), (
-        "a complete conflict marker set must be detected"
-    )
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "A\n<<<<<<< HEAD\n=======\nB\n",
-        "A\n<<<<<<< HEAD\n>>>>>>> side\nB\n",
-        "A\n=======\n>>>>>>> side\nB\n",
-        "A <<<<<<< HEAD\n=======\n>>>>>>> side\nB\n",
-    ],
-)
-def test_has_conflict_markers_rejects_partial_or_inline_markers(
-    write_module: types.ModuleType,
-    text: str,
-) -> None:
-    """Partial, mid-line, or suffix-only marker forms are not conflicts."""
-    assert not write_module.has_conflict_markers(text), (
-        "partial or inline marker forms must not be treated as conflicts"
-    )

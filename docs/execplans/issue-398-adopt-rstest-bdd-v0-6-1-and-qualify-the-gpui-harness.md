@@ -452,6 +452,23 @@ Delivery record:
   `format-markdown-pytest`, and links the new
   [ADR 007](../adrs/adr-0007-guard-markdown-formatting-through-repository-wrapper.md)
   recorded in `docs/contents.md`.
+- Follow-up review repair after the second pre-merge response (2026-12-30):
+  CodeRabbit's reply 8231607797 confirmed `Testing (Overall)` resolved but
+  required linking ExecPlan D4 from ADR 007, referencing ADR 007 from the
+  architecture design, restoring CodeScene health after excess-argument
+  warnings in two new parametrized tests, and keeping changed files within the
+  400-line limit. The wrapper's conflict-marker test now lives in
+  `scripts/format_markdown_markers.py` (with direct tests in
+  `scripts/tests/test_format_markdown_markers.py`), and paused-operation and
+  marker-shape tests move to `scripts/tests/test_format_markdown_pause.py`
+  (registered in the Makefile and exact route contracts). This brings
+  `format_markdown_write.py` to 391 lines, `test_format_markdown_write.py` to
+  333, `test_format_markdown_guard.py` to 321, and all six reviewed Python
+  files to CodeScene 10.00. ADR 007 links the ExecPlan decision log, and
+  `docs/gauss-architecture-design.md` section 21.1 references ADR 007. The
+  51-test wrapper suite passes, `make interrogate` reports 100% over 219
+  definitions, and a mutation dropping the line-start check fails the marker
+  and pause suites.
 - Review outcome and final acceptance state are recorded here as they occur.
 
 ## Context and orientation
