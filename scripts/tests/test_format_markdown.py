@@ -136,12 +136,12 @@ def test_the_formatter_exit_status_is_relayed_unchanged(
     assert status == 1, "the formatter's drift status must be relayed"
 
 
-def test_a_missing_formatter_is_reported_in_check_mode(
+def test_a_missing_formatter_is_reported_during_selection(
     module: types.ModuleType,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A selection that cannot start the formatter fails with its reason."""
+    """A formatter that cannot start during selection fails with its reason."""
     status = module.run(
         [],
         mode="check",
@@ -152,6 +152,28 @@ def test_a_missing_formatter_is_reported_in_check_mode(
     assert status == ERROR_STATUS, "a missing formatter must fail the gate"
     assert "cannot run" in capsys.readouterr().err, (
         "the missing executable must be named in the diagnostic"
+    )
+
+
+def test_a_formatter_start_failure_in_check_mode_is_reported(
+    module: types.ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A formatter that disappears after selection still fails cleanly."""
+    monkeypatch.setattr(module, "_selected", lambda _formatter, _vendor: ["a.md"])
+
+    status = module.run(
+        [],
+        mode="check",
+        formatter=str(tmp_path / "absent-formatter"),
+        vendor=(),
+    )
+
+    assert status == ERROR_STATUS, "a check-step start failure must fail the gate"
+    assert "cannot run" in capsys.readouterr().err, (
+        "the check-step diagnostic must name the executable"
     )
 
 

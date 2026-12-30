@@ -28,6 +28,13 @@ _UNEXPECTED_STATUS = 99
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 #: Directory holding the wrapper modules.
 SCRIPTS_DIRECTORY = REPOSITORY_ROOT / "scripts"
+#: Git variables that would redirect a fixture repository at another tree.
+_REDIRECTING = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+)
 
 _CONFLICTED = "A\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> side\nB\n"
 _CLEAN = "| A   | B   |\n| --- | --- |\n| 1   | 2   |\n"
@@ -123,6 +130,13 @@ def calls(record: Path) -> list[list[str]]:
 
 def git(repository: Path, *arguments: str) -> None:
     """Run one Git command in the repository and fail on a non-zero status."""
+    environment = {
+        **os.environ,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+    }
+    for name in _REDIRECTING:
+        environment.pop(name, None)
     completed = subprocess.run(
         ["git", *arguments],
         capture_output=True,
@@ -130,11 +144,7 @@ def git(repository: Path, *arguments: str) -> None:
         check=False,
         cwd=repository,
         timeout=30,
-        env={
-            **os.environ,
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_CONFIG_GLOBAL": "/dev/null",
-        },
+        env=environment,
     )
     assert completed.returncode == 0, (
         f"git {' '.join(arguments)} failed in the fixture repository:\n"

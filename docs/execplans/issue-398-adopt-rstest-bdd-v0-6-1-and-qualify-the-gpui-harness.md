@@ -721,7 +721,7 @@ Validation notes (2026-12-28 to 2026-12-29):
   `make check-fmt`, `make spelling`, `make workflow-contracts`,
   `make interrogate`, and `make lint`; its `mdtablefix` version pin is `0.6.1`.
 - Repair validation after the local CodeRabbit findings (2026-12-30):
-  `make format-markdown-test` (ruff format, ruff check, and 18 pytest tests)
+  `make format-markdown-test` (ruff format, ruff check, and 19 pytest tests)
   passed; `make interrogate` passed at 100% coverage for the wrapper modules;
   `make check-fmt` passed (79 files left unchanged); `make markdownlint` passed
   (80 files, 0 issues, including `make spelling` and 23 inventory pytest
@@ -729,17 +729,17 @@ Validation notes (2026-12-28 to 2026-12-29):
   `cargo nextest run --profile default --test runner_contract --all-features`
   passed 505/505; `make lint` passed; `make typecheck` passed; `make test`
   passed 1498/1498 nextest tests (1 skipped) with all doctests passing and the
-  18 wrapper pytest tests; `make nixie` and `make workflow-contracts` passed.
+  19 wrapper pytest tests; `make nixie` and `make workflow-contracts` passed.
   Repair logs use the branch template
   `/tmp/<action>-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`.
 - Second repair validation after the write-boundary CodeRabbit findings
-  (2026-12-30): `make format-markdown-test` passed with 18 pytest tests;
+  (2026-12-30): `make format-markdown-test` passed with 19 pytest tests;
   `make interrogate` passed at 100% over 183 documented definitions;
   `cargo nextest run --profile default --test runner_contract --all-features`
   passed 505/505; `make check-fmt` passed (79 files unchanged);
   `make markdownlint` passed (80 files, 0 issues); `make spelling` passed;
   `make lint` passed; `make typecheck` passed; `make test` passed 1498/1498
-  nextest tests (1 skipped), all doctests, and the 18 wrapper pytest tests;
+  nextest tests (1 skipped), all doctests, and the 19 wrapper pytest tests;
   `make nixie` and `make workflow-contracts` passed.
 
 Runtime qualification (2026-12-29):
@@ -808,4 +808,4 @@ introduced.
   check-then-rewrite race. The wrapper now formats each drifting file through
   print mode and replaces it through `scripts/format_markdown_write.py` with a
   per-file write-boundary pause check, a redirection-free Git environment, and
-  byte-preserving path decoding; the wrapper test suite has 18 pytest tests.
+  byte-preserving path decoding; the wrapper test suite has 19 pytest tests.
