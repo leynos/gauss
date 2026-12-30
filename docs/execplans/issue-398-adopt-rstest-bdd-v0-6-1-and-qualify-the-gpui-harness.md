@@ -115,16 +115,15 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   to 0.6.1; locked metadata shows all six at 0.6.1, `gpui 0.2.2`,
   `rstest 0.29.0` and `rstest_macros 0.29.1`, and both all-features and
   default-feature trees agree.
-- [ ] `EP-M3` Qualify patch behaviour, Result alias controls, and GPUI harness.
-  Patch dispositions, negative searches, Result alias positive/negative
-  controls, accessibility regression control, and GPUI scenario qualification
-  are recorded below. The remaining three slow trybuild tests did not finish
-  within the background command time limit during the full nextest run.
-- [ ] `EP-M4` Reconcile documentation and run final sequential gates. The
-  developers' guide and plan are reconciled; `make typecheck`, `make check-fmt`,
-  `make markdownlint`, and the earlier Markdown/document gates are recorded
-  below, while the full `make lint` and final `make test` runs remain pending
-  behind the shared compile-admission queue.
+- [x] (2026-12-30) `EP-M3` Qualify patch behaviour, Result alias controls, and
+  GPUI harness. Patch dispositions, negative searches, Result alias
+  positive/negative controls, accessibility regression control, and GPUI
+  scenario qualification are recorded below. The full `make test` gate also
+  passed all three trybuild tests.
+- [x] (2026-12-30) `EP-M4` Reconcile documentation and run final sequential
+  gates. The developers' guide and plan are reconciled, and the complete
+  sequential gate set passed on commit `0541b98`; logs and results are recorded
+  below.
 - [ ] `EP-M5` Push, open the draft PR, and drive it to equilibrium.
 
 ## Surprises & discoveries
@@ -241,8 +240,39 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
 
 ## Outcomes & retrospective
 
-Pending completion. At each milestone boundary, reconcile the outcome with the
-issue's acceptance criteria and record any deviation here.
+The migration outcomes are complete through `EP-M4`:
+
+- `EP-M1` vendored the users' and migration guides byte-for-byte from the
+  annotated `v0.6.1` tag's peeled commit
+  `8af5c213384660dba3ce095386d735974b899d62` and recorded their SHA-256 hashes
+  and the historical v0.5.0 hash. The narrow `mdtablefix` selection exclusion
+  keeps the upstream migration guide unmodified while leaving the users' guide
+  and every other Markdown file in the format gate.
+- `EP-M2` moved all six `rstest-bdd` family packages in `Cargo.lock` from
+  `0.6.0` to `0.6.1` in one targeted update with no other locked package
+  changes. `gpui 0.2.2`, `rstest 0.29.0`, and the Rust `1.99.1` toolchain are
+  unchanged, and locked metadata and feature-lane trees agree on `0.6.1`.
+- `EP-M3` disposed of every `0.6.1` patch change with negative feature and
+  source searches; the only affected local contracts (fallible fixtures and the
+  `Result` alias) were qualified at runtime with positive and negative mutation
+  controls, and all 1493 nextest tests including all 34 GPUI targets, the 5
+  non-GPUI BDD targets, and the three slow trybuild cases passed under
+  `make test`. The pre-existing 12 unbound widget-audit scenarios and latent
+  assertion drift are recorded in D8 as out-of-scope follow-up rather than
+  silently repaired.
+- `EP-M4` reconciled `docs/developers-guide.md` and `docs/contents.md` with
+  the verified `0.6.1` behaviour and PR #337's concurrent `serial_test`
+  cleanup, and ran the full sequential gate set on `0541b98`: `make check-fmt`,
+  `make lint`, `make typecheck`, `make test`, `make markdownlint`,
+  `make spelling`, `make nixie`, `make workflow-contracts`, `make interrogate`,
+  `make spelling-exceptions-test`, and `make release-publish-intent-test` all
+  exited 0. A Clippy `needless_raw_string_hashes` finding in the new Make guard
+  test was fixed at cause in `0541b98`; a target-directory write race during
+  one lint attempt was resolved by a clean rerun, not waived.
+
+The remaining work is `EP-M5`: push the completed branch, open the draft PR
+with the session link and issue references, and shepherd it through review to
+equilibrium or report an impasse.
 
 ## Context and orientation
 
@@ -634,8 +664,39 @@ Validation notes (2026-12-28 to 2026-12-29):
   80 files and 0 issues, including the spelling gate and 23 inventory pytest
   checks (log `/tmp/markdownlint-issue398-runtime.out`), both after the latest
   plan update.
-- `make lint` was started on the current head and had not completed when this
-  note was written; its progress log is `/tmp/lint-issue398.out`.
+- `make lint` first exposed a real `needless_raw_string_hashes` Clippy failure
+  in the new `MDTABLEFIX_FILES` guard entry in
+  `tests/build_standard/ci_reachability_make_source.rs`; the raw string was
+  changed to `r"..."` in commit `0541b98`. A later rerun was interrupted while
+  `target/dylint` was being created and reported `failed to write` errors for
+  missing fingerprint files; no separate process was still using that target,
+  so the gate was rerun rather than the error being waived. The clean rerun on
+  `0541b98` exited 0 (log `/tmp/lint-issue398-rerun2.out`): documentation built
+  with `RUSTDOCFLAGS="--cfg docsrs -D warnings"`, Clippy passed with
+  `-D warnings`, and Whitaker's Dylint suite completed after a 72m 08s build.
+- `make test` exited 0 on `0541b98` (log `/tmp/test-issue398-make.out`):
+  `spelling-exceptions-test` and `release-publish-intent-test` ran, the three
+  `test-warmup` trybuild binaries built and ran (all three trybuild tests
+  passed: 1 passed in 1981.95s, 1 in 307.96s, and 1 in 204.07s), nextest ran
+  1493 tests with 1493 passed (3 slow) and 1 skipped, and the all-features
+  doctests passed for `gauss` (21 passed, 2 ignored), `gauss_core` (46 passed,
+  1 ignored), `gauss_svg` (2 passed), `gauss_test_macros` (1 passed), and
+  `test_support` (0 tests).
+- Final non-compiling gates were run sequentially on `0541b98` and exited 0:
+  `make check-fmt` (79 files unchanged), `make typecheck`, `make nixie`,
+  `make workflow-contracts`, `make interrogate` (100% coverage),
+  `make markdownlint` (80 files, 0 issues, including `make spelling` and 23
+  inventory pytest checks), and `make spelling`. Logs are
+  `/tmp/check-fmt-issue398-final.out`, `/tmp/typecheck-issue398-final.out`,
+  `/tmp/nixie-issue398-final.out`, `/tmp/workflow-contracts-issue398-final.out`,
+  `/tmp/interrogate-issue398-final.out`,
+  `/tmp/markdownlint-issue398-final.out`, and
+  `/tmp/spelling-issue398-final.out`; the combined status list is
+  `/tmp/final-gates-issue398`.
+- Locked metadata and tree evidence remains from the post-migration check
+  above; no manifest or lockfile changed after it. The CI workflow runs
+  `make check-fmt`, `make spelling`, `make workflow-contracts`,
+  `make interrogate`, and `make lint`; its `mdtablefix` version pin is `0.6.1`.
 
 Runtime qualification (2026-12-29):
 
@@ -665,8 +726,8 @@ Runtime qualification (2026-12-29):
   non-GPUI BDD target) before the three slow trybuild cases (`localizer_api`,
   `scenario_state_macro_ui`, `fixture_lint_attribute`) exceeded the background
   command time limit during their nested cold build. No test failure was
-  observed in the log; the three trybuild cases are being rerun from the
-  now-warm nested cache.
+  observed in the log. The later complete `make test` run on `0541b98` passed
+  all 1493 nextest tests, including those three trybuild cases.
 - Focused GPUI spot check: `gpui_history_open_history_reset`,
   `gpui_file_io_open_dialog`, `gpui_shell_chrome_bdd`,
   `gpui_selection_clear_selection`, and `gpui_tooling_close_path` all passed
