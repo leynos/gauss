@@ -131,9 +131,9 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   isolation; completed the relative-link mapping and recorded the tolerance
   escalation in D9.
 - [ ] `EP-M5` Push, open the draft PR, and drive it to equilibrium. Draft PR
-  #400 is open; hosted CI and CodeScene are green on `4bf35e0`. A property-test
-  repair for CodeRabbit's pre-merge warning is being validated before the next
-  push; readiness, formal review, and merge remain.
+  #400 is open; hosted CI and CodeScene are green on `6e5d6af`. The pre-merge
+  property warning is resolved and renewed assessments found no confirmed
+  correctness defect; readiness, formal review, and merge remain.
 
 ## Surprises & discoveries
 
@@ -332,9 +332,9 @@ The migration outcomes are complete through `EP-M4`:
   D9 tolerance escalation were recorded. Full final-head gate results appear in
   the validation notes below.
 
-The remaining work is `EP-M5`: push the property-test repair head, renew the
-draft pull request, obtain the renewed assessments and formal CodeRabbit
-review, reach equilibrium, and merge or report an impasse.
+The remaining work is `EP-M5`: mark the property-test repair head ready, obtain
+the formal CodeRabbit review, reconcile any findings, reach equilibrium, and
+merge or report an impasse.
 
 Delivery record:
 
@@ -367,6 +367,14 @@ Delivery record:
 - Hosted status on `4bf35e0f788202776580776e1375a8f767cee454`: CI run
   52784543592 success, Release Dry Run 52784543449 success, CodeScene Code
   Health Review 9126993 success; merge state CLEAN.
+- Hosted status on the property-test repair head
+  `6e5d6af147fefacb04ac85cd00e0f80491203f90`: CI run 52798610099 success,
+  Release Dry Run 52798610554 success, CodeScene Code Health Review 9128153
+  success; merge state CLEAN. CodeRabbit pre-merge reconciliation reply
+  8228485196 confirmed `Testing (Property / Proof)` resolved and the pre-merge
+  index now reports 10 passed checks; renewed ExecPlan assessment reply
+  8228549236 and original-issue assessment reply 8228615755 found no confirmed
+  correctness defect while EP-M5 delivery remains in progress.
 - Final sequential local gates on `98fc966`: `make check-fmt` (79 files
   unchanged), `make markdownlint` (80 files, 0 issues), `make spelling`,
   `make interrogate` (195 definitions, 100%), `make format-markdown-test` (24
