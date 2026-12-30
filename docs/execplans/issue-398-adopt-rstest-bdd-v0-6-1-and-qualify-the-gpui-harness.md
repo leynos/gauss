@@ -404,6 +404,24 @@ Delivery record:
   `make workflow-contracts`, `make lint`, `make typecheck`, and `make test`)
   passed on the repair tree, with `make test` reporting 1499/1499 nextest
   tests, 1 pre-existing skip, all doctests, and 26 wrapper pytest tests.
+- Formal CodeRabbit review on ready head `c92b380` (review 6564034427, run
+  `6af27a04-31a2-403c-83bb-35c150ffdce0`) requested changes with one inline
+  Minor finding (thread 5101104055 / review comment 5101104055) about the
+  residual window between the final target check and `os.replace`, and the
+  pre-merge `Testing (Overall)` error because the post-temporary-write guard
+  had no isolating test. The repair updates `scripts/format_markdown_write.py`
+  to document the unavoidable portable compare-and-swap window and adds a
+  separate `scripts/tests/test_format_markdown_write_post_temp.py` module
+  (registered in the Makefile and exact route contracts) covering a
+  `MERGE_HEAD` created after `_write_temporary` and a concurrent target save
+  after `_write_temporary`; both assert status `2`, the diagnostic, preserved
+  target bytes, discarded temporary file, and print-mode execution. The
+  preflight test is renamed to
+  `test_a_merge_created_during_print_mode_is_refused_before_replacement`.
+  Removing the second `_check_before_replace` call made both new tests fail as
+  expected and restoring it passed. `make format-markdown-test` passed 28 tests,
+  `make interrogate` 100% over 204 definitions, and `cs check` reports 10.00
+  for the edited files.
 - Review outcome and final acceptance state are recorded here as they occur.
 
 ## Context and orientation
@@ -1070,3 +1088,12 @@ introduced.
   `r`, newline, and carriage return, and adds both tests while retaining the
   fixed selection table. `make format-markdown-test` passes 26 tests and
   `make interrogate` reports 100% over 198 definitions.
+
+- 2026-12-30 (formal-review repair): CodeRabbit's formal review on `c92b380`
+  raised one inline residual-race finding and the Testing (Overall) pre-merge
+  error for an untested post-temporary-write guard. The write module now
+  explicitly documents the unavoidable check-to-swap race and gives `_replace`
+  the same contract; the post-temporary merge and changed-target regressions
+  live in `scripts/tests/test_format_markdown_write_post_temp.py`, with exact
+  Makefile and build-route registration. Mutation removal of the second guard
+  fails both new tests; restored code makes the 28-test wrapper suite pass.

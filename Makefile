@@ -85,7 +85,8 @@ FORMAT_MARKDOWN_FILES = \
 	scripts/format_markdown_test_support.py \
 	scripts/tests/test_format_markdown.py \
 	scripts/tests/test_format_markdown_guard.py \
-	scripts/tests/test_format_markdown_write.py
+	scripts/tests/test_format_markdown_write.py \
+	scripts/tests/test_format_markdown_write_post_temp.py
 FORMAT_MARKDOWN_TESTS = \
 	$(filter scripts/tests/%, $(FORMAT_MARKDOWN_FILES))
 

@@ -5,7 +5,8 @@ replacement and refuses conflicted Markdown while an operation is paused.
 Explicit paths make the formatter unguarded, so the wrapper's in-place path
 formats through print mode and replaces each drifting file only after its own
 write-boundary check. These tests pin that refusal, the conditional
-replacement, and the paused-operation timing.
+replacement, and the paused-operation timing, including a post-temporary-write
+recheck that discards the temporary file on refusal.
 """
 
 from __future__ import annotations
@@ -260,13 +261,13 @@ def test_no_paused_operation_means_no_guard_refusal(
     )
 
 
-def test_a_merge_started_after_the_preflight_is_refused_before_replacement(
+def test_a_merge_created_during_print_mode_is_refused_before_replacement(
     module: types.ModuleType,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A paused operation that starts while formatting is still refused."""
+    """A paused operation created during print mode is refused before replacement."""
     git(tmp_path, "init")
     target = tmp_path / "a.md"
     target.write_text(conflicted(), encoding="utf-8")

@@ -6,7 +6,10 @@ conflict markers while a merge, rebase, revert, or cherry-pick is paused.
 Explicit file arguments install the formatter's unguarded conflict policy, so
 this module reproduces that write-boundary guard for the wrapper's selected
 paths and preserves the formatter's conditional replacement: a file that
-changed after it was read is left alone.
+changed after it was read is left alone. A save that lands between the final
+check and the swap remains an unavoidable compare-and-swap race in a portable
+Python writer, so the final check is repeated immediately before replacement
+and the temporary file is discarded if the target changed.
 
 Examples
 --------
@@ -327,7 +330,13 @@ def _replace(
     formatted: bytes,
     git_dir: Path,
 ) -> None:
-    """Replace path with formatted bytes under the formatter's guards."""
+    """Replace path with formatted bytes under the formatter's guards.
+
+    The target is rechecked immediately before the swap; a save that lands in
+    the remaining check-to-swap interval cannot be detected by a portable
+    path-based replacement and is the documented residual race. Any failure
+    discards the temporary file.
+    """
     text = _decode_original(path, original)
     _check_before_replace(path, original, text, git_dir)
     target = Path(path)
