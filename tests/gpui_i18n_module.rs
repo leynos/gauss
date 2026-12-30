@@ -314,39 +314,37 @@ mod tests {
     /// Deliberate panic text, matched so a setup assertion failure cannot be
     /// mistaken for the scenario failure this control is meant to create.
     const DELIBERATE_PANIC: &str = "intentional GPUI scenario panic for cleanup qualification";
+    const FEATURE: &str = "tests/features/gpui_i18n_status.feature";
 
-    /// A scenario that panics must drop its cleanup guard, and the next
-    /// scenario must receive a fresh GPUI context with no leaked windows.
-    #[test]
-    #[serial]
-    fn failed_gpui_scenario_cleans_up_and_next_is_isolated() {
-        let metadata = || {
-            ScenarioMetadata::new(
-                "tests/features/gpui_i18n_status.feature",
-                "Failed scenario cleanup control",
-                1,
-                Vec::new(),
-            )
-        };
-        let failing = ScenarioRunRequest::new(
-            metadata(),
-            ScenarioRunner::new(|mut cx: TestAppContext| {
-                let _cleanup = scenario_state_cleanup();
-                assign_shell(&mut cx, Localizer::new(), Locale::en_gb());
-                assert!(
-                    cx.windows().len() == 1,
-                    "Given step should create exactly one shell window"
-                );
-                assert!(
-                    assert_shared_harness_context(&cx).is_ok(),
-                    "the shared context helper should read the shell status"
-                );
-                panic!("{DELIBERATE_PANIC}");
-            }),
-        );
+    fn metadata() -> ScenarioMetadata {
+        ScenarioMetadata::new(FEATURE, "Failed scenario cleanup control", 1, Vec::new())
+    }
 
-        let failure = catch_unwind(AssertUnwindSafe(|| GpuiHarness::new().run(failing)));
-        let payload = failure.expect_err("the failing GPUI scenario must propagate its panic");
+    /// Run a scenario that creates a shell, proves the shared context helper
+    /// reads it, and then panics deliberately after setup has succeeded.
+    fn run_panicking_scenario() -> std::thread::Result<bool> {
+        let runner = ScenarioRunner::new(|mut cx: TestAppContext| {
+            let _cleanup = scenario_state_cleanup();
+            assign_shell(&mut cx, Localizer::new(), Locale::en_gb());
+            assert!(
+                cx.windows().len() == 1,
+                "Given step creates one shell window"
+            );
+            assert!(
+                assert_shared_harness_context(&cx).is_ok(),
+                "shared context reads the shell status"
+            );
+            panic!("{DELIBERATE_PANIC}");
+        });
+        let failing = ScenarioRunRequest::new(metadata(), runner);
+        catch_unwind(AssertUnwindSafe(|| {
+            GpuiHarness::new()
+                .run(failing)
+                .expect("the failing scenario should stop at its panic")
+        }))
+    }
+
+    fn assert_deliberate_panic(payload: &(dyn std::any::Any + Send)) {
         let panic_message = payload
             .downcast_ref::<String>()
             .map(String::as_str)
@@ -355,13 +353,23 @@ mod tests {
             panic_message.is_some_and(|message| message.contains(DELIBERATE_PANIC)),
             "the failure must be the deliberate panic, got: {panic_message:?}"
         );
+    }
+
+    /// A scenario that panics must drop its cleanup guard, and the next
+    /// scenario must receive a fresh GPUI context with no leaked windows.
+    #[test]
+    #[serial]
+    fn failed_gpui_scenario_cleans_up_and_next_is_isolated() {
+        let failure = run_panicking_scenario();
+        let payload = failure.expect_err("the failing GPUI scenario must propagate its panic");
+        assert_deliberate_panic(&*payload);
         assert!(
             with_state(|state| state.shell.is_none()),
-            "the cleanup guard must clear the shell after a panic"
+            "cleanup clears the shell after a panic"
         );
         assert!(
             with_state(|state| state.context_pointer.is_none()),
-            "the cleanup guard must clear the recorded context after a panic"
+            "cleanup clears the recorded context after a panic"
         );
 
         let next = ScenarioRunRequest::new(
@@ -369,12 +377,9 @@ mod tests {
             ScenarioRunner::new(|mut cx: TestAppContext| {
                 assert!(
                     with_state(|state| state.shell.is_none()),
-                    "a new scenario must start with reset scenario state"
+                    "new scenario state is reset"
                 );
-                assert!(
-                    cx.windows().is_empty(),
-                    "a new scenario must receive a fresh GPUI context"
-                );
+                assert!(cx.windows().is_empty(), "new scenario has a fresh context");
                 let _cleanup = scenario_state_cleanup();
                 assign_shell(&mut cx, Localizer::new(), Locale::en_gb());
                 status_line(&cx)
@@ -385,13 +390,10 @@ mod tests {
         let isolated = GpuiHarness::new()
             .run(next)
             .expect("the follow-up GPUI scenario should run");
-        assert!(
-            isolated,
-            "the follow-up scenario should observe the default English status"
-        );
+        assert!(isolated, "follow-up observes the default English status");
         assert!(
             with_state(|state| state.shell.is_none()),
-            "the cleanup guard must clear the shell after a successful scenario"
+            "cleanup clears the shell after success"
         );
     }
 }
