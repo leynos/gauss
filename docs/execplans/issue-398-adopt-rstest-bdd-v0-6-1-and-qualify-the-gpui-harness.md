@@ -338,15 +338,36 @@ reach equilibrium, and merge or report an impasse.
 Delivery record:
 
 - Pull request: <https://github.com/leynos/gauss/pull/400>, draft, base
-  `a070fa1f2820a794cb95910163ad2ef2479bbfac`, head
-  `1a099403646e8dc00f794300efa0c3d8f88b30f2` before this assessment repair.
+  `a070fa1f2820a794cb95910163ad2ef2479bbfac`.
 - Hosted status on `1a09940`: CI run 52733179613 success, Release Dry Run
   52733179654 success, CodeScene Code Health Review success.
-- Assessments on `1a09940`: original-issue comment 8218930122 and ExecPlan
-  comment 8219024217 both found gaps in shared-context qualification, failure
+- Assessment on `1a09940`: original-issue comment 8218930122 and ExecPlan
+  comment 8219024217 found gaps in shared-context qualification, failure
   cleanup/isolation evidence, relative-link mapping, tolerance escalation, and
-  final-head gate evidence. This revision addresses those gaps; follow-up
-  comments and formal review remain pending.
+  final-head gate evidence.
+- Assessment repair followed through `6ada5dd`, `f61c113`, `1b80e81`,
+  `9191696`, `62027de`, and the empty CI-trigger commit `dcaa6fa`. On
+  `6ada5dd`, assessment reply 8220895619 found two remaining items (panic
+  payload identification and actual-vs-intended link resolution). On `f61c113`,
+  those repairs were made and assessment reply 8221561234 confirmed "Both
+  issues from the previous assessment are resolved." Its remaining delivery
+  checks were the failed CodeScene method-length finding, final hosted CI, and
+  EP-M5 completion.
+- Hosted status on the final tree (`dcaa6fa4b823673f3d34de77dad315c0b927d95f`,
+  tree identified by `62027de`): CI run 52758965492 success, Release Dry Run
+  52758965594 success, CodeScene Code Health Review success; merge state CLEAN.
+- Final sequential local gates on `62027de` (same tree as `dcaa6fa`):
+  `make check-fmt` (79 files unchanged), `make markdownlint` (80 files, 0
+  issues), `make spelling`, `make interrogate` (195 definitions, 100%),
+  `make format-markdown-test` (24 pytest), `make nixie`,
+  `make workflow-contracts`, `make lint` (rustdoc, Clippy, Whitaker),
+  `make typecheck`, and `make test` (1499/1499 nextest passed, 1 skipped, all
+  doctests passed, 24 wrapper pytest) exited 0; logs use the
+  `/tmp/<target>-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`
+  template. No local gate was waived or unavailable.
+- D9 tolerance escalation is recorded for maintainer visibility without
+  claiming separate approval; the delivery proceeds under the maintainer's
+  explicit instruction to merge at equilibrium.
 - Review outcome and final acceptance state are recorded here as they occur.
 
 ## Context and orientation
@@ -1000,4 +1021,8 @@ introduced.
   distinguish actual local resolutions (including the local
   `docs/developers-guide.md` and missing `docs/users-guide.md` anchors) from
   intended destinations; the mapping table now records both columns. The
-  focused i18n target passed 6/6 after the fix.
+  focused i18n target passed 6/6 after the fix. A subsequent CodeScene Large
+  Method finding led to extracting `metadata`, `run_panicking_scenario`, and
+  `assert_deliberate_panic`; two Clippy findings (`panic_in_result_fn` and
+  `let_underscore_must_use`) were fixed in the helper, and full local gates and
+  hosted CI/CodeScene passed on the resulting tree.
