@@ -481,6 +481,11 @@ Delivery record:
   sizes and guard tests, and CodeScene resolved on `b1b8c32`. Their remaining
   items are the delivered hosted results recorded above, final formal review
   coverage, and maintainer confirmation of the D9 escalation.
+- Hosted status on the ExecPlan-record head
+  `e1c3cb2ad30a52ac0262ff731de9ebc5b7c93dfa`: CI run 52829627746 success,
+  Release Dry Run 52829627660 success, CodeScene Code Health Review 9130610
+  success; every visible check is passing or intentionally skipped and merge
+  state is CLEAN.
 - D9 disposition: the escalation is recorded for maintainer visibility without
   claiming separate approval, and delivery proceeds under the maintainer's
   explicit instruction to merge at equilibrium (`$pr-babysitting merge`). No
