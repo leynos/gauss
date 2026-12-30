@@ -183,6 +183,7 @@ const REVIEWED_RUFF_SOURCES: &[&[&str]] = &[
         "scripts/tests/test_format_markdown.py",
         "scripts/tests/test_format_markdown_guard.py",
         "scripts/tests/test_format_markdown_write.py",
+        "scripts/tests/test_format_markdown_write_post_temp.py",
     ],
 ];
 
