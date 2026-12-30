@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import collections.abc as cabc
+import re
 import subprocess
 import sys
 import typing as typ
@@ -49,6 +50,10 @@ class SelectionError(RuntimeError):
     """The formatter selection could not be resolved."""
 
 
+#: The characters `mdtablefix` escapes in `--list-files` output.
+_LISTED_ESCAPES = {"\\": "\\", "n": "\n", "r": "\r"}
+
+
 def _decode_listed(line: str) -> str:
     """Decode one `--list-files` line into the path it names.
 
@@ -56,18 +61,11 @@ def _decode_listed(line: str) -> str:
     `\\n`, and `\\r` so that one printed line is one selected path. Every other
     character is printed as itself.
     """
-    decoded: list[str] = []
-    cursor = 0
-    escapes = {"\\": "\\", "n": "\n", "r": "\r"}
-    while cursor < len(line):
-        character = line[cursor]
-        if character == "\\" and cursor + 1 < len(line) and line[cursor + 1] in escapes:
-            decoded.append(escapes[line[cursor + 1]])
-            cursor += 2
-            continue
-        decoded.append(character)
-        cursor += 1
-    return "".join(decoded)
+    return re.sub(
+        r"\\([\\nr])",
+        lambda match: _LISTED_ESCAPES[match.group(1)],
+        line,
+    )
 
 
 def _run_formatter(

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import typing as typ
 from pathlib import Path
+from unittest import mock
 
 import pytest
 from format_markdown_test_support import (
@@ -142,38 +143,40 @@ def test_a_missing_formatter_is_reported_during_selection(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A formatter that cannot start during selection fails with its reason."""
+    absent = str(tmp_path / "absent-formatter")
     status = module.run(
         [],
         mode="check",
-        formatter=str(tmp_path / "absent-formatter"),
+        formatter=absent,
         vendor=(),
     )
 
     assert status == ERROR_STATUS, "a missing formatter must fail the gate"
-    assert "cannot run" in capsys.readouterr().err, (
-        "the missing executable must be named in the diagnostic"
+    diagnostic = capsys.readouterr().err
+    assert "cannot run" in diagnostic and absent in diagnostic, (
+        f"the missing executable {absent} must be named in the diagnostic: {diagnostic!r}"
     )
 
 
 def test_a_formatter_start_failure_in_check_mode_is_reported(
     module: types.ModuleType,
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A formatter that disappears after selection still fails cleanly."""
-    monkeypatch.setattr(module, "_selected", lambda _formatter, _vendor: ["a.md"])
-
-    status = module.run(
-        [],
-        mode="check",
-        formatter=str(tmp_path / "absent-formatter"),
-        vendor=(),
-    )
+    absent = str(tmp_path / "absent-formatter")
+    with mock.patch.object(module, "_selected", return_value=["a.md"]):
+        status = module.run(
+            [],
+            mode="check",
+            formatter=absent,
+            vendor=(),
+        )
 
     assert status == ERROR_STATUS, "a check-step start failure must fail the gate"
-    assert "cannot run" in capsys.readouterr().err, (
-        "the check-step diagnostic must name the executable"
+    diagnostic = capsys.readouterr().err
+    assert "cannot run" in diagnostic and absent in diagnostic, (
+        f"the check-step diagnostic must name {absent}: {diagnostic!r}"
     )
 
 

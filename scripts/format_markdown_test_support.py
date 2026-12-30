@@ -52,12 +52,10 @@ with record.open("a", encoding="utf-8") as handle:
 response = spec.get(argv[0] if argv else "", spec.get("*"))
 if response is None:
     sys.exit({unexpected})
-for name in response.get("touch", []):
+for name, text in response.get("write", {{}}).items():
     path = pathlib.Path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("0" * 40 + "\\n", encoding="utf-8")
-for name, text in response.get("write", {{}}).items():
-    pathlib.Path(name).write_bytes(text.encode("utf-8"))
+    path.write_bytes(text.encode("utf-8"))
 sys.stdout.buffer.write(response.get("stdout", "").encode("utf-8"))
 sys.stderr.write(response.get("stderr", ""))
 sys.exit(response["status"])
@@ -69,7 +67,6 @@ def response(
     *,
     stdout: str = "",
     stderr: str = "",
-    touch: typ.Sequence[str] = (),
     write: typ.Mapping[str, str] | None = None,
 ) -> dict[str, object]:
     """Return one scripted formatter response for a mode.
@@ -82,16 +79,14 @@ def response(
         Text the stub writes to standard output, unchanged.
     stderr
         Text the stub writes to standard error, unchanged.
-    touch
-        Relative paths the stub creates with a marker file before responding.
     write
-        Mapping of paths to replacement text the stub writes while running.
+        Mapping of paths to text the stub writes while running, creating
+        missing parent directories first.
     """
     return {
         "status": status,
         "stdout": stdout,
         "stderr": stderr,
-        "touch": list(touch),
         "write": dict(write or {}),
     }
 

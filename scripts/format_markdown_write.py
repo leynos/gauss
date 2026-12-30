@@ -18,6 +18,7 @@ status = format_in_place(["docs/guide.md"], "mdtablefix", ["--wrap"])
 from __future__ import annotations
 
 import collections.abc as cabc
+import contextlib
 import os
 import stat
 import subprocess
@@ -189,6 +190,12 @@ def _target_metadata(path: str) -> os.stat_result:
     return metadata
 
 
+def _discard(temporary: Path) -> None:
+    """Remove a temporary file, ignoring cleanup failures."""
+    with contextlib.suppress(OSError):
+        temporary.unlink()
+
+
 def _write_temporary(path: Path, formatted: bytes, mode: int) -> Path:
     """Write formatted bytes to a temporary beside path with path's mode."""
     parent = path.parent if str(path.parent) else Path(".")
@@ -205,11 +212,7 @@ def _write_temporary(path: Path, formatted: bytes, mode: int) -> Path:
             os.fsync(handle.fileno())
         os.chmod(temporary, stat.S_IMODE(mode))
     except OSError as error:
-        try:
-            temporary.unlink()
-        except OSError:
-            # The write failure is the diagnosis even if cleanup also fails.
-            pass
+        _discard(temporary)
         message = f"writing {path}: {error}"
         raise GuardError(message) from error
     return temporary
@@ -228,6 +231,24 @@ def _check_before_replace(
         raise GuardError(_refusal(path))
 
 
+def _decode_original(path: str, original: bytes) -> str:
+    """Decode a target's original bytes, naming path in any failure."""
+    try:
+        return original.decode("utf-8")
+    except UnicodeDecodeError as error:
+        message = f"reading {path}: {error}"
+        raise GuardError(message) from error
+
+
+def _swap(temporary: Path, target: Path, path: str) -> None:
+    """Replace target with temporary, naming path in any failure."""
+    try:
+        os.replace(temporary, target)
+    except OSError as error:
+        message = f"writing {path}: {error}"
+        raise GuardError(message) from error
+
+
 def _replace(
     path: str,
     original: bytes,
@@ -235,30 +256,16 @@ def _replace(
     git_dir: Path,
 ) -> None:
     """Replace path with formatted bytes under the formatter's guards."""
-    try:
-        text = original.decode("utf-8")
-    except UnicodeDecodeError as error:
-        message = f"reading {path}: {error}"
-        raise GuardError(message) from error
+    text = _decode_original(path, original)
     _check_before_replace(path, original, text, git_dir)
     target = Path(path)
     metadata = _target_metadata(path)
     temporary = _write_temporary(target, formatted, metadata.st_mode)
     try:
         _check_before_replace(path, original, text, git_dir)
-        try:
-            os.replace(temporary, target)
-        except OSError as error:
-            message = f"writing {path}: {error}"
-            raise GuardError(message) from error
+        _swap(temporary, target, path)
     except BaseException:
-        try:
-            temporary.unlink()
-        except FileNotFoundError:
-            pass
-        except OSError:
-            # Cleanup is best effort; the original failure is the diagnosis.
-            pass
+        _discard(temporary)
         raise
 
 

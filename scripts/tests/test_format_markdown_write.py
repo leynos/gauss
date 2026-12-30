@@ -275,7 +275,11 @@ def test_a_merge_started_after_the_preflight_is_refused_before_replacement(
         tmp_path,
         {
             "--git": response(0, stdout="a.md\n"),
-            "--wrap": response(0, stdout=clean(), touch=[".git/MERGE_HEAD"]),
+            "--wrap": response(
+                0,
+                stdout=clean(),
+                write={".git/MERGE_HEAD": "0" * 40 + "\n"},
+            ),
         },
     )
 
