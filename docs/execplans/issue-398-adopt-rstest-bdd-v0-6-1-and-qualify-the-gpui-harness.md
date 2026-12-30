@@ -131,9 +131,10 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   isolation; completed the relative-link mapping and recorded the tolerance
   escalation in D9.
 - [ ] `EP-M5` Push, open the draft PR, and drive it to equilibrium. PR #400 is
-  ready; formal CodeRabbit review raised one residual-race and one
-  post-temporary-guard coverage finding, repaired in `13d0f0c` and `f1bbe2d`.
-  Final-head hosted CI, formal review reconciliation, and merge remain.
+  ready and on final local-gate head `b1b8c32`, whose hosted CI, Release Dry
+  Run, and CodeScene checks passed. Formal CodeRabbit review is paused; one
+  queued `@coderabbitai resume` request (`01efb80b`) and the final review
+  reconciliation and merge remain.
 
 ## Surprises & discoveries
 
@@ -469,6 +470,23 @@ Delivery record:
   51-test wrapper suite passes, `make interrogate` reports 100% over 219
   definitions, and a mutation dropping the line-start check fails the marker
   and pause suites.
+- Hosted status on final local-gate head
+  `b1b8c32c6f05bee9fca5c4419c32924e125ea4f9`: CI run 52823904422 success,
+  Release Dry Run 52823904552 success, CodeScene Code Health Review 9130158
+  success; every visible check is passing or intentionally skipped and merge
+  state is CLEAN.
+- Assessment replies 8231673447 (original issue) and 8231726817 (whole ExecPlan
+  for `1c76e03`) found no further confirmed migration correctness defect; the
+  later follow-up reply 8232268500 confirmed Developer Documentation, file
+  sizes and guard tests, and CodeScene resolved on `b1b8c32`. Their remaining
+  items are the delivered hosted results recorded above, final formal review
+  coverage, and maintainer confirmation of the D9 escalation.
+- D9 disposition: the escalation is recorded for maintainer visibility without
+  claiming separate approval, and delivery proceeds under the maintainer's
+  explicit instruction to merge at equilibrium (`$pr-babysitting merge`). No
+  maintainer confirmation of a separate waiver has been recorded; the merged
+  result and the ExecPlan record it as an escalation accepted by that merge
+  instruction.
 - Review outcome and final acceptance state are recorded here as they occur.
 
 ## Context and orientation
