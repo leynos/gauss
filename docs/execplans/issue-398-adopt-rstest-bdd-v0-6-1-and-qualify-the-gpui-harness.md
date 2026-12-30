@@ -131,8 +131,9 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   isolation; completed the relative-link mapping and recorded the tolerance
   escalation in D9.
 - [ ] `EP-M5` Push, open the draft PR, and drive it to equilibrium. Draft PR
-  #400 is open with hosted CI and CodeScene green on `1a09940`; the assessment
-  follow-up push, final-head gates, readiness, formal review, and merge remain.
+  #400 is open; hosted CI and CodeScene are green on `4bf35e0`. A property-test
+  repair for CodeRabbit's pre-merge warning is being validated before the next
+  push; readiness, formal review, and merge remain.
 
 ## Surprises & discoveries
 
@@ -331,9 +332,9 @@ The migration outcomes are complete through `EP-M4`:
   D9 tolerance escalation were recorded. Full final-head gate results appear in
   the validation notes below.
 
-The remaining work is `EP-M5`: push the assessment-repair head, renew the draft
-pull request, obtain the assessment follow-ups and formal CodeRabbit review,
-reach equilibrium, and merge or report an impasse.
+The remaining work is `EP-M5`: push the property-test repair head, renew the
+draft pull request, obtain the renewed assessments and formal CodeRabbit
+review, reach equilibrium, and merge or report an impasse.
 
 Delivery record:
 
@@ -359,10 +360,13 @@ Delivery record:
 - Hosted status on `98fc966eafbd4fe5a4dc5f94e5bdc88d71c5e137`: CI run
   52764542557 success, Release Dry Run 52764542572 success, CodeScene Code
   Health Review success.
-- Hosted status on the final head
+- Hosted status on
   `6496c25d8e1ab63f999f11e545ece18016950746`: CI run 52778856910 success,
   Release Dry Run 52778857072 success, CodeScene Code Health Review success;
   merge state CLEAN.
+- Hosted status on `4bf35e0f788202776580776e1375a8f767cee454`: CI run
+  52784543592 success, Release Dry Run 52784543449 success, CodeScene Code
+  Health Review 9126993 success; merge state CLEAN.
 - Final sequential local gates on `98fc966`: `make check-fmt` (79 files
   unchanged), `make markdownlint` (80 files, 0 issues), `make spelling`,
   `make interrogate` (195 definitions, 100%), `make format-markdown-test` (24
@@ -376,6 +380,22 @@ Delivery record:
 - D9 tolerance escalation is recorded for maintainer visibility without
   claiming separate approval; the delivery proceeds under the maintainer's
   explicit instruction to merge at equilibrium.
+- CodeRabbit pre-merge check on head `4bf35e0` (summary comment 8205821904)
+  reported one warning, `Testing (Property / Proof)`: add a Hypothesis property
+  test for `_decode_listed` with a local encoder, generated backslash, `n`,
+  `r`, newline, and carriage-return input, and an explicit literal
+  backslash-before- `n` case. `scripts/tests/test_format_markdown.py` now loads
+  the wrapper through a module-scoped fixture, adds
+  `test_decoder_round_trips_arbitrary_escaped_paths` (Hypothesis property) and
+  `test_decoder_preserves_literal_backslash_before_n`, and keeps the fixed
+  selection table. On the repair tree `make format-markdown-test` passed 26
+  tests, `make interrogate` reported 100% coverage over 198 definitions, and
+  `cs check` reports 10.00 for the edited test file; the complete sequential
+  local gate set (`make check-fmt`, `make markdownlint`, `make spelling`,
+  `make interrogate`, `make format-markdown-test`, `make nixie`,
+  `make workflow-contracts`, `make lint`, `make typecheck`, and `make test`)
+  passed on the repair tree, with `make test` reporting 1499/1499 nextest
+  tests, 1 pre-existing skip, all doctests, and 26 wrapper pytest tests.
 - Review outcome and final acceptance state are recorded here as they occur.
 
 ## Context and orientation
@@ -1034,3 +1054,11 @@ introduced.
   `assert_deliberate_panic`; two Clippy findings (`panic_in_result_fn` and
   `let_underscore_must_use`) were fixed in the helper, and full local gates and
   hosted CI/CodeScene passed on the resulting tree.
+- 2026-12-30 (pre-merge property-test repair): CodeRabbit's pre-merge
+  `Testing (Property / Proof)` warning on summary comment 8205821904 requested
+  a Hypothesis property test for `_decode_listed` and an explicit literal
+  backslash-before-`n` case. `scripts/tests/test_format_markdown.py` now uses a
+  module-scoped wrapper fixture, generates paths containing backslash, `n`,
+  `r`, newline, and carriage return, and adds both tests while retaining the
+  fixed selection table. `make format-markdown-test` passes 26 tests and
+  `make interrogate` reports 100% over 198 definitions.

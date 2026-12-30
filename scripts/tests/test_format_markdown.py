@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
+from hypothesis import given, strategies as st
 from format_markdown_test_support import (
     ERROR_STATUS,
     calls,
@@ -25,7 +26,7 @@ if typ.TYPE_CHECKING:  # pragma: no cover - typing helper
     import types
 
 
-@pytest.fixture(name="module")
+@pytest.fixture(name="module", scope="module")
 def module_fixture() -> types.ModuleType:
     """Load the wrapper as ``uv run scripts/format_markdown.py`` would."""
     return load_module("format_markdown")
@@ -213,3 +214,36 @@ def test_cli_passes_rules_after_double_dash(
         "--",
         "a.md",
     ], "flags after -- must be forwarded ahead of the selected paths"
+
+
+#: Characters the formatter escapes when listing selected paths.
+_PATH_ALPHABET = st.characters(
+    whitelist_categories=("Ll", "Lu", "Nd", "Po", "Zs"),
+    whitelist_characters="\\nr\n\r",
+)
+_PATH_TEXT = st.text(alphabet=_PATH_ALPHABET, max_size=40)
+
+
+def _encode_listed(path: str) -> str:
+    """Encode a path the way ``mdtablefix --list-files`` prints it."""
+    return path.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+
+
+@given(path=_PATH_TEXT)
+def test_decoder_round_trips_arbitrary_escaped_paths(
+    module: types.ModuleType,
+    path: str,
+) -> None:
+    """Every path survives encode-then-decode, including escape-order traps."""
+    assert module._decode_listed(_encode_listed(path)) == path, (
+        f"listed path {path!r} must round-trip through the decoder"
+    )
+
+
+def test_decoder_preserves_literal_backslash_before_n(
+    module: types.ModuleType,
+) -> None:
+    """A literal backslash followed by n is not mistaken for a newline."""
+    assert module._decode_listed(_encode_listed("a\\n")) == "a\\n", (
+        "a literal backslash followed by n must survive the escape pair"
+    )
