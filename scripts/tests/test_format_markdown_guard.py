@@ -9,14 +9,17 @@ repositories in temporary directories.
 from __future__ import annotations
 
 import os
+import sys
 import typing as typ
 from pathlib import Path
 
 import pytest
 from format_markdown_test_support import (
     ERROR_STATUS,
+    calls,
     clean,
     conflicted,
+    delayed,
     formatter,
     git,
     load_module,
@@ -87,34 +90,144 @@ def test_git_directory_keeps_a_trailing_carriage_return(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A carriage return inside a Git directory path is not stripped."""
-    repository = tmp_path / "repo\rname"
+    """A carriage return in the Git directory's own name is not stripped."""
+    repository = tmp_path / "bare\x0d"
     repository.mkdir()
-    git(repository, "init")
+    git(repository, "init", "--bare")
     monkeypatch.chdir(repository)
 
     git_dir = write_module.git_directory()
 
-    assert git_dir == repository / ".git", (
-        "the reported Git directory must keep every path character"
+    assert str(git_dir) == str(repository), (
+        "the reported Git directory must keep every path character, including "
+        "a trailing carriage return"
     )
 
 
 def test_without_line_terminator_removes_only_git_terminator(
     write_module: types.ModuleType,
 ) -> None:
-    """Git's newline terminator is removed while path carriage returns stay."""
+    """Git's terminator is removed while path carriage returns stay."""
     assert write_module.without_line_terminator("repo\n") == "repo", (
         "a newline terminator is removed"
     )
-    assert write_module.without_line_terminator("repo\r\n") == "repo", (
-        "a CRLF terminator is removed"
+    assert (
+        write_module.without_line_terminator("repo\r\n", windows=False) == "repo\r"
+    ), "a Unix bare newline leaves a trailing carriage return in the path"
+    assert write_module.without_line_terminator("repo\r\n", windows=True) == "repo", (
+        "a Windows CRLF terminator is removed"
     )
     assert write_module.without_line_terminator("repo\r") == "repo\r", (
         "a bare carriage return belongs to the path"
     )
     assert write_module.without_line_terminator("repo\n\n") == "repo\n", (
         "exactly one terminator is removed"
+    )
+
+
+@pytest.mark.parametrize("mode", ["check", "in-place"])
+def test_non_formatting_rules_are_rejected_before_the_formatter_runs(
+    module: types.ModuleType,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    mode: str,
+) -> None:
+    """Execution-mode options cannot reach the formatter through the wrapper."""
+    executable, record = formatter(tmp_path, {"*": response(0)})
+
+    status = module.run(
+        ["--in-place"],
+        mode=typ.cast('typ.Literal["check", "in-place"]', mode),
+        formatter=executable,
+        vendor=(),
+    )
+
+    assert status == ERROR_STATUS, "an execution-mode rule must fail the gate"
+    assert "unsupported formatter rule '--in-place'" in capsys.readouterr().err, (
+        "the refusal must name the unsupported rule"
+    )
+    assert calls(record) == [], (
+        "the formatter must not run before the rules are validated"
+    )
+
+
+def test_a_stalled_selection_formatter_times_out(
+    module: types.ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A formatter that stops responding during selection fails with a reason."""
+    executable, _record = formatter(
+        tmp_path,
+        {"--git": delayed(response(0, stdout="a.md\n"), 5)},
+    )
+    monkeypatch.setattr(module, "_TIMEOUT_SECONDS", 0.2)
+
+    status = module.run([], mode="check", formatter=executable, vendor=())
+
+    assert status == ERROR_STATUS, "a stalled selection must fail the gate"
+    diagnostic = capsys.readouterr().err
+    assert "timed out" in diagnostic and "0.2" in diagnostic, (
+        f"the timeout diagnostic must name the deadline: {diagnostic!r}"
+    )
+
+
+def test_a_stalled_git_probe_times_out(
+    write_module: types.ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A Git directory query that stops responding is reported as a guard error."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stalled = bin_dir / "git"
+    stalled.write_text("#!/bin/sh\nexec sleep 5\n", encoding="utf-8")
+    stalled.chmod(0o755)
+    monkeypatch.setenv(
+        "PATH",
+        f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
+    )
+    monkeypatch.setattr(write_module, "TIMEOUT_SECONDS", 0.2)
+
+    with pytest.raises(write_module.GuardError) as caught:
+        write_module.git_directory()
+
+    assert "timed out" in str(caught.value), (
+        f"the guard error must say the Git probe timed out: {caught.value!r}"
+    )
+
+
+def test_a_stalled_in_place_formatter_times_out(
+    module: types.ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A formatter that stops responding during a write fails the run."""
+    git(tmp_path, "init")
+    target = tmp_path / "a.md"
+    target.write_text("|A|B|\n|---|---|\n|1|2|\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    executable, _record = formatter(
+        tmp_path,
+        {
+            "--git": response(0, stdout="a.md\n"),
+            "--wrap": delayed(response(0, stdout=clean()), 5),
+        },
+    )
+    monkeypatch.setattr(sys.modules["format_markdown_write"], "TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(module, "_TIMEOUT_SECONDS", 0.2)
+
+    status = module.run(["--wrap"], mode="in-place", formatter=executable, vendor=())
+
+    assert status == ERROR_STATUS, "a stalled in-place formatter must fail the run"
+    diagnostic = capsys.readouterr().err
+    assert "timed out" in diagnostic, (
+        f"the timeout must be reported in place: {diagnostic!r}"
+    )
+    assert target.read_text(encoding="utf-8") == "|A|B|\n|---|---|\n|1|2|\n", (
+        "a stalled formatter must leave the target bytes unchanged"
     )
 
 

@@ -43,7 +43,8 @@ import sys
 import typing as typ
 
 from format_markdown_write import ERROR_STATUS as _ERROR_STATUS
-from format_markdown_write import format_in_place
+from format_markdown_write import TIMEOUT_SECONDS as _TIMEOUT_SECONDS
+from format_markdown_write import GuardError, format_in_place, validate_rules
 
 
 class SelectionError(RuntimeError):
@@ -78,7 +79,13 @@ def _run_formatter(
             [formatter, *arguments],
             check=False,
             capture_output=True,
+            timeout=_TIMEOUT_SECONDS,
         )
+    except subprocess.TimeoutExpired as error:
+        message = (
+            f"cannot run {formatter}: timed out after {_TIMEOUT_SECONDS:g} seconds"
+        )
+        raise SelectionError(message) from error
     except OSError as error:
         message = f"cannot run {formatter}: {error}"
         raise SelectionError(message) from error
@@ -119,7 +126,15 @@ def _check_paths(
         result = subprocess.run(
             [formatter, "--check", *rules, "--", *paths],
             check=False,
+            timeout=_TIMEOUT_SECONDS,
         )
+    except subprocess.TimeoutExpired:
+        print(
+            f"format-markdown: {formatter} timed out after "
+            f"{_TIMEOUT_SECONDS:g} seconds",
+            file=sys.stderr,
+        )
+        return _ERROR_STATUS
     except OSError as error:
         print(f"format-markdown: cannot run {formatter}: {error}", file=sys.stderr)
         return _ERROR_STATUS
@@ -152,6 +167,11 @@ def select_and_format(
         The formatter's check exit status, `0` for a successful in-place run,
         or `2` when selection, the conflict guard, or formatting fails.
     """
+    try:
+        validate_rules(rules)
+    except GuardError as error:
+        print(f"format-markdown: {error}", file=sys.stderr)
+        return _ERROR_STATUS
     try:
         paths = _selected(formatter, vendor)
     except SelectionError as error:

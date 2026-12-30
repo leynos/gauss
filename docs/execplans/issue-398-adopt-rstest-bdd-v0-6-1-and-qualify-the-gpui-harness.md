@@ -741,6 +741,15 @@ Validation notes (2026-12-28 to 2026-12-29):
   `make lint` passed; `make typecheck` passed; `make test` passed 1498/1498
   nextest tests (1 skipped), all doctests, and the 19 wrapper pytest tests;
   `make nixie` and `make workflow-contracts` passed.
+- Third repair (2026-12-30): local CodeRabbit review raised subprocess
+  deadlines, forwarding an execution-mode rule such as `--in-place`, and Unix
+  stripping of a trailing carriage return in the Git directory name. The
+  wrapper now rejects non-formatting rules in both modes, gives Git and
+  formatter subprocesses a 300-second deadline that is reported through the
+  existing errors, and strips a carriage return before the newline only on
+  Windows. `make format-markdown-test` passed with 24 pytest tests;
+  `make interrogate` passed at 100% over 195 definitions; `cs check` reports
+  10.00 for the wrapper modules and classifier test.
 
 Runtime qualification (2026-12-29):
 
@@ -809,3 +818,10 @@ introduced.
   print mode and replaces it through `scripts/format_markdown_write.py` with a
   per-file write-boundary pause check, a redirection-free Git environment, and
   byte-preserving path decoding; the wrapper test suite has 19 pytest tests.
+- 2026-12-30 (third repair): local CodeRabbit review of `ea490cf` required
+  subprocess deadlines, rejection of forwarded execution-mode rules, and
+  platform-correct carriage-return handling in the Git directory probe. The
+  wrapper now validates the forwarded rules before selection, applies a
+  300-second timeout to Git and formatter subprocesses with diagnostic errors,
+  and removes a carriage return before the newline only on Windows; the wrapper
+  test suite has 24 pytest tests.

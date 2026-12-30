@@ -52,6 +52,10 @@ with record.open("a", encoding="utf-8") as handle:
 response = spec.get(argv[0] if argv else "", spec.get("*"))
 if response is None:
     sys.exit({unexpected})
+sleep = response.get("sleep")
+if sleep:
+    import time
+    time.sleep(sleep)
 for name, text in response.get("write", {{}}).items():
     path = pathlib.Path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -89,6 +93,14 @@ def response(
         "stderr": stderr,
         "write": dict(write or {}),
     }
+
+
+def delayed(
+    scripted: dict[str, object],
+    seconds: float,
+) -> dict[str, object]:
+    """Return a scripted response that stalls for seconds before answering."""
+    return {**scripted, "sleep": seconds}
 
 
 def formatter(

@@ -65,9 +65,12 @@ after asking the governing Git directory, with repository-redirection variables
 removed, whether a merge, rebase, revert, or cherry-pick is paused. That check
 runs immediately before the atomic replacement and preserves the formatter's
 refusal of conflicted Markdown and its leave-alone rule for a target changed
-after it was read. `make format-markdown-test` runs the wrapper's regression
-tests; `mdtablefix` 0.6.1 supports the selection and escaping, and CI pins
-0.6.1.
+after it was read. Forwarded rules are limited to the formatter's formatting
+flags, and Git and formatter subprocesses have a deadline. The Unix Git
+directory probe keeps a trailing carriage return as part of the path, while
+Windows removes only the CRLF terminator. `make format-markdown-test` runs the
+wrapper's regression tests; `mdtablefix` 0.6.1 supports the selection and
+escaping, and CI pins 0.6.1.
 
 Run the required commit gates sequentially:
 

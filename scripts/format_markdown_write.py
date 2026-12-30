@@ -28,6 +28,21 @@ from pathlib import Path
 
 #: The status the wrapper reports when selection, guard, or formatting fails.
 ERROR_STATUS = 2
+#: Seconds allowed for a Git or formatter subprocess before it is stopped.
+TIMEOUT_SECONDS = 300.0
+#: Formatter flags that only adjust Markdown formatting and may be forwarded.
+_FORMATTING_RULES = frozenset(
+    {
+        "--wrap",
+        "--renumber",
+        "--breaks",
+        "--ellipsis",
+        "--fences",
+        "--footnotes",
+        "--code-emphasis",
+        "--headings",
+    }
+)
 #: The shortest run that begins a Git conflict marker line.
 _MARKER_RUN = 7
 #: The three marker forms one conflicted hunk carries, in Git's order.
@@ -53,6 +68,22 @@ class GuardError(RuntimeError):
     """A formatted file could not be safely selected, checked, or rewritten."""
 
 
+def validate_rules(rules: cabc.Sequence[str]) -> None:
+    """Reject forwarded rules that are not formatting options.
+
+    The formatter is always run over an explicit path in print mode, so a
+    forwarded execution or selection option such as `--in-place` could change
+    its mode outside this module's write-boundary guard.
+    """
+    for rule in rules:
+        if rule not in _FORMATTING_RULES:
+            message = (
+                f"unsupported formatter rule {rule!r}; only formatting "
+                "options may be forwarded"
+            )
+            raise GuardError(message)
+
+
 def git_environment() -> dict[str, str]:
     """Return an environment without variables that redirect Git elsewhere."""
     environment = os.environ.copy()
@@ -61,37 +92,56 @@ def git_environment() -> dict[str, str]:
     return environment
 
 
-def without_line_terminator(reported: str) -> str:
+def without_line_terminator(reported: str, *, windows: bool = os.name == "nt") -> str:
     """Remove Git's one line terminator while preserving path characters.
 
-    A terminating newline and the carriage return immediately before it are
-    removed. A bare trailing carriage return is part of the path, not a
-    terminator, so it is preserved.
+    Git terminates its output with `\n` on Unix and `\r\n` on Windows. Only
+    Windows removes the carriage return before the newline: on Unix a final
+    carriage return belongs to a directory name, such as a bare repository
+    whose name ends in `\r`.
     """
-    if reported.endswith("\n"):
+    if not reported.endswith("\n"):
+        return reported
+    reported = reported[:-1]
+    if windows and reported.endswith("\r"):
         reported = reported[:-1]
-        if reported.endswith("\r"):
-            reported = reported[:-1]
     return reported
 
 
-def git_directory() -> Path:
-    """Return the absolute Git directory governing the working tree."""
+def _run_git_probe() -> subprocess.CompletedProcess[bytes]:
+    """Run the Git directory query, rejecting timeouts and I/O failures."""
     try:
-        result = subprocess.run(
+        return subprocess.run(
             ["git", "rev-parse", "--absolute-git-dir"],
             check=False,
             capture_output=True,
             env=git_environment(),
+            timeout=TIMEOUT_SECONDS,
         )
+    except subprocess.TimeoutExpired as error:
+        message = (
+            "git rev-parse --absolute-git-dir timed out after "
+            f"{TIMEOUT_SECONDS:g} seconds"
+        )
+        raise GuardError(message) from error
     except OSError as error:
         message = f"cannot run git: {error}"
         raise GuardError(message) from error
+
+
+def _git_probe_failure(result: subprocess.CompletedProcess[bytes]) -> GuardError:
+    """Return the guard error for a failed Git directory query."""
+    diagnostic = result.stderr.decode("utf-8", "replace").strip()
+    diagnostic = diagnostic or f"exit status {result.returncode}"
+    message = f"git rev-parse --absolute-git-dir: {diagnostic}"
+    return GuardError(message)
+
+
+def git_directory() -> Path:
+    """Return the absolute Git directory governing the working tree."""
+    result = _run_git_probe()
     if result.returncode != 0:
-        diagnostic = result.stderr.decode("utf-8", "replace").strip()
-        diagnostic = diagnostic or f"exit status {result.returncode}"
-        message = f"git rev-parse --absolute-git-dir: {diagnostic}"
-        raise GuardError(message)
+        raise _git_probe_failure(result)
     reported = without_line_terminator(os.fsdecode(result.stdout))
     if not reported:
         message = "git rev-parse --absolute-git-dir named no directory"
@@ -157,7 +207,11 @@ def _formatted(formatter: str, rules: cabc.Sequence[str], path: str) -> bytes:
             [formatter, *rules, "--", path],
             check=False,
             capture_output=True,
+            timeout=TIMEOUT_SECONDS,
         )
+    except subprocess.TimeoutExpired as error:
+        message = f"{formatter} {path}: timed out after {TIMEOUT_SECONDS:g} seconds"
+        raise GuardError(message) from error
     except OSError as error:
         message = f"cannot run {formatter}: {error}"
         raise GuardError(message) from error
@@ -306,6 +360,7 @@ def format_in_place(
         a formatter run, the guard, or a write failed.
     """
     try:
+        validate_rules(rules)
         git_dir = git_directory()
     except GuardError as error:
         print(f"format-markdown: {error}", file=sys.stderr)
