@@ -322,7 +322,7 @@ mod tests {
 
     /// Run a scenario that creates a shell, proves the shared context helper
     /// reads it, and then panics deliberately after setup has succeeded.
-    fn run_panicking_scenario() -> std::thread::Result<bool> {
+    fn run_panicking_scenario() {
         let runner = ScenarioRunner::new(|mut cx: TestAppContext| {
             let _cleanup = scenario_state_cleanup();
             assign_shell(&mut cx, Localizer::new(), Locale::en_gb());
@@ -337,11 +337,19 @@ mod tests {
             panic!("{DELIBERATE_PANIC}");
         });
         let failing = ScenarioRunRequest::new(metadata(), runner);
-        catch_unwind(AssertUnwindSafe(|| {
-            GpuiHarness::new()
-                .run(failing)
-                .expect("the failing scenario should stop at its panic")
+        let payload = catch_unwind(AssertUnwindSafe(|| {
+            let _ = GpuiHarness::new().run(failing);
         }))
+        .expect_err("the failing GPUI scenario must propagate its panic");
+        assert_deliberate_panic(&*payload);
+        assert!(
+            with_state(|state| state.shell.is_none()),
+            "cleanup clears the shell after a panic"
+        );
+        assert!(
+            with_state(|state| state.context_pointer.is_none()),
+            "cleanup clears the recorded context after a panic"
+        );
     }
 
     fn assert_deliberate_panic(payload: &(dyn std::any::Any + Send)) {
@@ -360,17 +368,7 @@ mod tests {
     #[test]
     #[serial]
     fn failed_gpui_scenario_cleans_up_and_next_is_isolated() {
-        let failure = run_panicking_scenario();
-        let payload = failure.expect_err("the failing GPUI scenario must propagate its panic");
-        assert_deliberate_panic(&*payload);
-        assert!(
-            with_state(|state| state.shell.is_none()),
-            "cleanup clears the shell after a panic"
-        );
-        assert!(
-            with_state(|state| state.context_pointer.is_none()),
-            "cleanup clears the recorded context after a panic"
-        );
+        run_panicking_scenario();
 
         let next = ScenarioRunRequest::new(
             metadata(),
