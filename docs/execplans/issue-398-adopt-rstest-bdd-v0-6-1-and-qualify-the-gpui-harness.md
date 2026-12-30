@@ -130,10 +130,10 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   control, and targeted repeated GPUI runs under the existing `gpui` test-group
   isolation; completed the relative-link mapping and recorded the tolerance
   escalation in D9.
-- [ ] `EP-M5` Push, open the draft PR, and drive it to equilibrium. Draft PR
-  #400 is open; hosted CI and CodeScene are green on `6e5d6af`. The pre-merge
-  property warning is resolved and renewed assessments found no confirmed
-  correctness defect; readiness, formal review, and merge remain.
+- [ ] `EP-M5` Push, open the draft PR, and drive it to equilibrium. PR #400 is
+  ready; formal CodeRabbit review raised one residual-race and one
+  post-temporary-guard coverage finding, repaired in `13d0f0c` and `f1bbe2d`.
+  Final-head hosted CI, formal review reconciliation, and merge remain.
 
 ## Surprises & discoveries
 
@@ -422,6 +422,19 @@ Delivery record:
   expected and restoring it passed. `make format-markdown-test` passed 28 tests,
   `make interrogate` 100% over 204 definitions, and `cs check` reports 10.00
   for the edited files.
+- Full sequential local gates on formal-review-repair head
+  `f1bbe2d151d69249ad1f4e78fe216fa19af6a200`: `make check-fmt` (79 files
+  unchanged), `make markdownlint` (80 files, 0 issues), `make spelling`,
+  `make interrogate` (100% over 204 definitions), `make format-markdown-test`
+  (28 pytest, including the two post-temporary-write regressions), `make nixie`,
+  `make workflow-contracts`, `make lint` (rustdoc, Clippy, Whitaker),
+  `make typecheck`, and `make test` (1499/1499 nextest passed, 1 pre-existing
+  skip, all doctests, 28 wrapper pytest) exited 0. Targeted
+  `build_standard_contract` tests passed 379/379 after registering the new test
+  module in the exact Ruff route. Logs use the
+  `/tmp/<target>-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`
+  template; aggregate
+  `/tmp/final-gates-formal2-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`.
 - Review outcome and final acceptance state are recorded here as they occur.
 
 ## Context and orientation
@@ -1097,3 +1110,10 @@ introduced.
   live in `scripts/tests/test_format_markdown_write_post_temp.py`, with exact
   Makefile and build-route registration. Mutation removal of the second guard
   fails both new tests; restored code makes the 28-test wrapper suite pass.
+
+- 2026-12-30 (formal-review route fix): the first full gate run on `13d0f0c`
+  failed 11 build-standard route tests because the new
+  `test_format_markdown_write_post_temp.py` module was absent from the Ruff
+  source route. `f1bbe2d` registers it in both exact reviewed formatter source
+  sets; targeted `build_standard_contract` tests pass 379/379 and the complete
+  sequential gate set passes on `f1bbe2d`.
