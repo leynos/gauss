@@ -124,7 +124,15 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   gates. The developers' guide and plan are reconciled, and the complete
   sequential gate set passed on commit `0541b98`; logs and results are recorded
   below.
-- [ ] `EP-M5` Push, open the draft PR, and drive it to equilibrium.
+- [x] (2026-12-30) Assessment repair and runtime qualification: added direct
+  shared `&TestAppContext` injection steps in the i18n, history-reset, and
+  file-dialog scenarios, a failed-scenario cleanup and fresh-context isolation
+  control, and targeted repeated GPUI runs under the existing `gpui` test-group
+  isolation; completed the relative-link mapping and recorded the tolerance
+  escalation in D9.
+- [ ] `EP-M5` Push, open the draft PR, and drive it to equilibrium. Draft PR
+  #400 is open with hosted CI and CodeScene green on `1a09940`; the assessment
+  follow-up push, final-head gates, readiness, formal review, and merge remain.
 
 ## Surprises & discoveries
 
@@ -259,6 +267,29 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   qualification. This preserves equivalent coverage and keeps the migration
   focused; the ExecPlan and PR record the gap for follow-up. Date/Author:
   2026-12-29, implementation session.
+- D9. Escalation and scope decision: the plan's file tolerance (25 non-ExecPlan
+  files) and code tolerance (120 net lines) are exceeded by this branch. At the
+  assessment repair head the branch changed 28 non-ExecPlan files and adds
+  1,880 net code lines (1,902 additions and 22 deletions) under `scripts/` and
+  `tests/`; the six new Python files under `scripts/` account for 1,679 lines.
+  Threshold reached: local CodeRabbit review on `4e34bca` showed that the
+  earlier Make word-list filter split paths containing spaces and did not decode
+  `mdtablefix --list-files` escaping, and that explicit positional paths make
+  `mdtablefix 0.6.1` install `ConflictGuard::unguarded()`, so `--in-place`
+  could rewrite conflicted Markdown during a paused merge, rebase, revert, or
+  cherry-pick. Options considered: (a) retain the Make filter, accepting path
+  corruption and unguarded conflict rewrites; (b) let
+  `mdtablefix --check --git` scan the vendored migration guide and alter the
+  imported bytes; (c) add the reviewed Python wrapper and guard-preserving
+  write path with regression tests. Option (a) fails a safety requirement and
+  option (b) violates the byte-for-byte provenance constraint, so (c) was
+  retained. Four additional test files (`tests/common/path_prompt.rs` and three
+  GPUI scenario targets) carry the direct shared-context and failure-cleanup
+  qualification controls requested by assessment. Disposition: the overrun is
+  recorded here as an escalation for maintainer review; no separate maintainer
+  approval is claimed. The work remains within the issue's explicit requirement
+  to handle unavoidable formatting exceptions narrowly and fix newly exposed
+  failures at their cause. Date/Author: 2026-12-30, implementation session.
 
 ## Outcomes & retrospective
 
@@ -291,10 +322,32 @@ The migration outcomes are complete through `EP-M4`:
   exited 0. A Clippy `needless_raw_string_hashes` finding in the new Make guard
   test was fixed at cause in `0541b98`; a target-directory write race during
   one lint attempt was resolved by a clean rerun, not waived.
+- Assessment repair (2026-12-30): direct shared `&TestAppContext` injection was
+  added to the i18n, history-reset, and file-dialog scenarios, including
+  pointer-identity proof in the i18n scenario; a `GpuiHarness` runtime control
+  in `tests/gpui_i18n_module.rs` proves failed-scenario cleanup and
+  fresh-context isolation; repeated targeted GPUI runs were recorded under the
+  existing `gpui` test-group isolation; the complete relative-link mapping and
+  D9 tolerance escalation were recorded. Full final-head gate results appear in
+  the validation notes below.
 
-The remaining work is `EP-M5`: push the completed branch, open the draft PR
-with the session link and issue references, and shepherd it through review to
-equilibrium or report an impasse.
+The remaining work is `EP-M5`: push the assessment-repair head, renew the draft
+pull request, obtain the assessment follow-ups and formal CodeRabbit review,
+reach equilibrium, and merge or report an impasse.
+
+Delivery record:
+
+- Pull request: <https://github.com/leynos/gauss/pull/400>, draft, base
+  `a070fa1f2820a794cb95910163ad2ef2479bbfac`, head
+  `1a099403646e8dc00f794300efa0c3d8f88b30f2` before this assessment repair.
+- Hosted status on `1a09940`: CI run 52733179613 success, Release Dry Run
+  52733179654 success, CodeScene Code Health Review success.
+- Assessments on `1a09940`: original-issue comment 8218930122 and ExecPlan
+  comment 8219024217 both found gaps in shared-context qualification, failure
+  cleanup/isolation evidence, relative-link mapping, tolerance escalation, and
+  final-head gate evidence. This revision addresses those gaps; follow-up
+  comments and formal review remain pending.
+- Review outcome and final acceptance state are recorded here as they occur.
 
 ## Context and orientation
 
@@ -468,16 +521,34 @@ Completed provenance record:
 
 The historical import `docs/rstest-bdd-v0-5-0-migration-guide.md` is unchanged
 at SHA-256 `508d5b55cb2025915ced366b917a2327e572a6aa920fd290684b858b7afa2abc`.
-Relative links in the imported v0.6.0 migration guide point to sibling upstream
-documents that are not vendored here: `adr-006-fallible-scenario-functions.md`,
-`adr-007-harness-context-injection.md`,
-`adr-009-consistent-implicit-fixture-name-normalization.md`,
-`developers-guide.md`, and `rstest-bdd-design.md`. They are retained
-byte-for-byte per the existing import policy; the v0.6.1 users' guide has no
-relative file links beyond in-document anchors. Both vendored files are
-excluded from local formatting edits; any Markdown or spelling finding is
-handled with a narrow documented exception rather than editing the upstream
-text.
+The imported guides retain their bytes, including links. The table below maps
+every relative link target in both imported guides to its intended destination
+for local readers. Links to upstream-only documents resolve to the upstream
+repository at the pinned commit and are not vendored in Gauss; the
+`users-guide.md` relative targets in the migration guide resolve to the
+vendored users' guide rather than to Gauss's own `docs/users-guide.md`. No
+vendored bytes are edited to rewrite these links.
+
+| Imported guide                              | Target as written                                                                                                                                                                                | Intended destination                                                                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `developers-guide.md`                                                                                                                                                                            | Upstream `docs/developers-guide.md` at `8af5c213384660dba3ce095386d735974b899d62` (upstream-only)                        |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `rstest-bdd-design.md`, `rstest-bdd-design.md#2763-v060-beta2-quick-wins`, `#2761-borrow-constraint-exposed-by-gpui-adoption`, `#2762-interim-gpui-state-pattern`, `#2765-v070-pre-100-redesign` | Upstream `docs/rstest-bdd-design.md` at the pinned commit, with matching anchors (upstream-only)                         |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-006-fallible-scenario-functions.md`                                                                                                                                                         | Upstream `docs/adr-006-fallible-scenario-functions.md` at the pinned commit (upstream-only)                              |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-007-harness-context-injection.md` (inline and reference-definition links)                                                                                                                   | Upstream `docs/adr-007-harness-context-injection.md` at the pinned commit (upstream-only)                                |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-009-consistent-implicit-fixture-name-normalization.md`                                                                                                                                      | Upstream `docs/adr-009-consistent-implicit-fixture-name-normalization.md` at the pinned commit (upstream-only)           |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-012-guard-based-stepcontext-borrowing.md` (reference-definition link)                                                                                                                       | Upstream `docs/adr-012-guard-based-stepcontext-borrowing.md` at the pinned commit (upstream-only)                        |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `users-guide.md#stateful-gpui-scenarios-with-durable-handles`                                                                                                                                    | Vendored `docs/rstest-bdd-users-guide.md#stateful-gpui-scenarios-with-durable-handles` (not Gauss `docs/users-guide.md`) |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `users-guide.md#published-gpui-022-stateful-step-variants`                                                                                                                                       | Vendored `docs/rstest-bdd-users-guide.md#published-gpui-022-stateful-step-variants` (not Gauss `docs/users-guide.md`)    |
+| `docs/rstest-bdd-users-guide.md`            | `v0-6-0-migration-guide.md#migrate-a-stateful-gpui-test`                                                                                                                                         | Vendored `docs/rstest-bdd-v0-6-0-migration-guide.md#migrate-a-stateful-gpui-test`                                        |
+
+All other links in the users' guide are absolute
+`https://github.com/leynos/rstest-bdd/blob/main/...`, docs.rs, or nexte.st URLs
+and are unchanged. The Make Markdown wrapper excludes only the migration guide
+from `mdtablefix` selection because its v0.6.1 bytes drift under that
+formatter; the users' guide passes `mdtablefix --check` unchanged and remains
+selected. Both files remain subject to the Markdown and spelling gates and are
+never edited to satisfy them; any unavoidable finding receives a narrow
+documented exception.
 
 Resolve the annotated `v0.6.1` tag to its peeled commit, extract
 `docs/users-guide.md` and `docs/v0-6-0-migration-guide.md` from that commit,
@@ -803,6 +874,74 @@ Runtime qualification (2026-12-29):
   file dialog, shell chrome, selection, tool FSM, i18n, and accessibility
   suites. The only pre-existing skip is the `#[ignore]` window-controls test.
 
+Assessment-repair runtime qualification (2026-12-30):
+
+- Direct shared-context injection: the i18n Then step
+  `mode_status_omits_edge_mode`, the history-reset Then step `history_empty`,
+  and the open-dialog Then step `no_file_path_prompt` now take
+  `#[from(rstest_bdd_harness_context)] cx: &TestAppContext`. The i18n Given
+  step records the mutable context's address and the shared Then step compares
+  it with `std::ptr::from_ref(cx)`, proving that `GpuiHarness` injects the same
+  instance; the history and file-dialog scenarios execute the shared assertion
+  directly. `tests/common/path_prompt.rs` helpers now take `&TestAppContext`,
+  which the save and click-save-button binaries use through mutable references
+  that reborrow.
+- Failed-scenario cleanup and isolation: `tests/gpui_i18n_module.rs` adds
+  `failed_gpui_scenario_cleans_up_and_next_is_isolated`. It runs a scenario
+  through `GpuiHarness::new().run(...)` that creates a window and panics;
+  `catch_unwind` observes the propagated panic, the Drop guard clears the shell
+  and recorded context, and a second `GpuiHarness` run starts with empty
+  scenario state and no GPUI windows before exercising a fresh shell.
+- Targeted suite: `cargo nextest run --profile default -p gauss --all-features`
+  over `gpui_i18n_module`, `gpui_history_open_history_reset`,
+  `gpui_file_io_open_dialog`, `gpui_file_io_save_dialog`,
+  `gpui_file_io_click_save_button`, and `gpui_history_command_grouping_undo`
+  passed 36/36 in one run (log
+  `/tmp/gpui-assessment-focused-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`).
+- Repeated runs under the existing isolation strategy: the same six targets
+  ran five times with `--no-capture` (36/36 passed each time; logs
+  `/tmp/gpui-repeat-{1..5}-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`)
+  and three times through the parallel scheduler with `-j 6` while the
+  `.config/nextest.toml` `gpui` group still caps matching tests at
+  `max-threads = 1` (36/36 passed each time; logs
+  `/tmp/gpui-repeat-parallel-{1..3}-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`).
+  No global serialization or test-group limit was changed.
+
+Final assessment-repair local gate results (2026-12-30, tree committed as the
+assessment-repair head):
+
+- `make check-fmt` exited 0 (79 files left unchanged; log
+  `/tmp/check-fmt-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`).
+- `make markdownlint` exited 0 (80 files, 0 issues, including `make spelling`
+  and 23 inventory pytest checks; log
+  `/tmp/markdownlint-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`).
+- `make spelling` exited 0; `make interrogate` exited 0 (100% coverage over 195
+  definitions); `make format-markdown-test` exited 0 (ruff format, ruff check,
+  and 24 pytest tests); `make nixie` exited 0; `make workflow-contracts` exited
+  0. Logs use the same
+     `/tmp/<target>-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`
+  template.
+- `make lint` exited 0 after the complete rustdoc build with
+  `RUSTDOCFLAGS="--cfg docsrs -D warnings"`, Clippy with
+  `--workspace --all-targets --all-features -- -D warnings`, and Whitaker's
+  Dylint suite; log
+  `/tmp/lint-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`.
+- `make typecheck` exited 0 with workspace, all targets, and all features; log
+  `/tmp/typecheck-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`.
+- `make test` exited 0: `spelling-exceptions-test` passed 116 tests,
+  `release-publish-intent-test` passed 21 tests, `format-markdown-test` passed
+  24 tests, all three warmed trybuild cases passed, nextest ran 1499 tests with
+  1499 passed (1 pre-existing skipped) across 78 binaries, and all-feature
+  doctests passed for `gauss` (21 passed, 2 ignored), `gauss_core` (46 passed,
+  1 ignored), `gauss_svg` (2 passed), `gauss_test_macros` (1 passed), and
+  `test_support` (0 tests); log
+  `/tmp/test-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`.
+- Local CodeScene delta from `a070fa1` including the uncommitted assessment
+  repair exited 0 with no new findings; `cs check` reports 10.00 on the changed
+  Rust files. The repository gates were run sequentially; no local gate was
+  waived or unavailable. Hosted CI for the pushed assessment-repair head is
+  recorded in the PR and delivery ledger after push.
+
 ## Interfaces and dependencies
 
 Authorized dependencies are the published crates.io `0.6.1` family already in
@@ -843,3 +982,10 @@ introduced.
 - 2026-12-30 (fifth repair): local CodeRabbit review converted the two new
   docstring examples to NumPy `>>>` doctest form with expected output; both
   modules pass `python -m doctest`.
+- 2026-12-30 (assessment repair): addressed the original-issue and ExecPlan
+  assessments of `1a09940` by adding direct shared `&TestAppContext` injection
+  steps, a failed-scenario cleanup and fresh-context isolation runtime control,
+  repeated targeted GPUI runs under the existing `gpui` group limit, the
+  complete relative-link mapping in the provenance record, the D9 tolerance
+  escalation, and the delivery record. The plan remains `IN PROGRESS` until
+  `EP-M5` finishes.

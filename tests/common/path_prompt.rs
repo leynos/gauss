@@ -14,7 +14,7 @@ use test_support::{TestSupportError, TestSupportResult};
 /// # Errors
 ///
 /// Returns an expectation error when a prompt has in fact been displayed.
-pub fn assert_no_path_prompt(cx: &mut TestAppContext, context: &str) -> TestSupportResult<()> {
+pub fn assert_no_path_prompt(cx: &TestAppContext, context: &str) -> TestSupportResult<()> {
     if cx.did_prompt_for_new_path() {
         return Err(TestSupportError::expectation(context.to_owned()));
     }
@@ -29,7 +29,7 @@ pub fn assert_no_path_prompt(cx: &mut TestAppContext, context: &str) -> TestSupp
 /// # Errors
 ///
 /// Returns an expectation error when no prompt has been displayed.
-pub fn assert_path_prompt(cx: &mut TestAppContext, context: &str) -> TestSupportResult<()> {
+pub fn assert_path_prompt(cx: &TestAppContext, context: &str) -> TestSupportResult<()> {
     if !cx.did_prompt_for_new_path() {
         return Err(TestSupportError::expectation(context.to_owned()));
     }

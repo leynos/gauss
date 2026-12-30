@@ -579,6 +579,16 @@ The step that creates the shell stores the returned `DurableShell`; later steps
 accept `#[from(rstest_bdd_harness_context)] cx: &mut TestAppContext` and call
 `with_visual` for the duration of each interaction or assertion.
 
+Read-only steps may instead take a shared `&TestAppContext` through
+`#[from(rstest_bdd_harness_context)]`; the harness injects the same context
+instance for both forms. `tests/gpui_i18n_module.rs` proves this with pointer
+identity between a mutable Given step and a shared Then step, and the
+history-reset and file-dialog scenarios exercise shared `&TestAppContext`
+assertions directly. The same target includes
+`failed_gpui_scenario_cleans_up_and_next_is_isolated`, a `GpuiHarness` runtime
+control that panics inside a scenario, observes the cleanup guard's Drop, and
+then proves the next scenario starts with reset state and no GPUI windows.
+
 ### Stateful file I/O scenarios
 
 The `gpui_file_io_*` scenario binaries cover Save and export dialog behaviour,

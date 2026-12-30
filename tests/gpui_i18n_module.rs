@@ -20,6 +20,9 @@ use test_support::TestSupportError;
 #[derive(Default)]
 struct ScenarioState {
     shell: Option<Entity<Phase0Shell>>,
+    /// Address of the harness-injected context recorded by the Given step so
+    /// direct shared-context steps can prove they observe the same instance.
+    context_pointer: Option<usize>,
 }
 
 // The shell entity is shared across Given/When/Then steps through this
@@ -89,6 +92,7 @@ fn partial_french_localizer() -> Localizer {
 
 fn assign_shell(cx: &mut TestAppContext, localizer: Localizer, locale: Locale) {
     reset_state();
+    let context_pointer = std::ptr::from_ref(&*cx) as usize;
     init_test_app(cx);
     let (shell, _visual_cx) = cx.add_window_view(|_window, view_cx| {
         let mut shell_instance = Phase0Shell::new(view_cx);
@@ -96,7 +100,10 @@ fn assign_shell(cx: &mut TestAppContext, localizer: Localizer, locale: Locale) {
         shell_instance.set_locale(locale);
         shell_instance
     });
-    with_state(|state| state.shell = Some(shell));
+    with_state(|state| {
+        state.shell = Some(shell);
+        state.context_pointer = Some(context_pointer);
+    });
 }
 
 fn current_shell() -> Result<Entity<Phase0Shell>, TestSupportError> {
@@ -111,6 +118,30 @@ fn current_shell() -> Result<Entity<Phase0Shell>, TestSupportError> {
 fn status_line(cx: &TestAppContext) -> Result<String, TestSupportError> {
     let shell_entity = current_shell()?;
     Ok(shell_entity.read_with(cx, |shell, _cx| shell.mode_status_line_for_tests()))
+}
+
+/// Read the shell through a shared `TestAppContext` reference and prove the
+/// harness injected the same context instance as the mutable Given step.
+fn assert_shared_harness_context(cx: &TestAppContext) -> Result<(), TestSupportError> {
+    let recorded = with_state(|state| state.context_pointer).ok_or_else(|| {
+        TestSupportError::missing(
+            "harness context pointer",
+            "a Given step must record the context before a shared-context step",
+        )
+    })?;
+    let actual = std::ptr::from_ref(cx) as usize;
+    if actual != recorded {
+        return Err(TestSupportError::expectation(format!(
+            "expected shared harness context {recorded:#x}, got {actual:#x}"
+        )));
+    }
+    let status = status_line(cx)?;
+    if !status.contains("Mode:") {
+        return Err(TestSupportError::expectation(format!(
+            "expected shared context to read the shell status, got: {status}"
+        )));
+    }
+    Ok(())
 }
 
 #[given("a fresh Phase 0 shell using the default English catalogue")]
@@ -206,8 +237,9 @@ fn mode_status_shows_fallback_edge_label(
 
 #[then("the mode status omits the edge mode")]
 fn mode_status_omits_edge_mode(
-    #[from(rstest_bdd_harness_context)] cx: &mut TestAppContext,
+    #[from(rstest_bdd_harness_context)] cx: &TestAppContext,
 ) -> Result<(), TestSupportError> {
+    assert_shared_harness_context(cx)?;
     let status = status_line(cx)?;
     // Manipulate mode renders the tool-only template with no edge fragment.
     // Assert the whole status so any spurious edge suffix is rejected in either
@@ -262,3 +294,95 @@ fn missing_french_message(#[from(scenario_state_cleanup)] _cleanup: ScenarioStat
 )]
 #[serial]
 fn manipulate_mode_status(#[from(scenario_state_cleanup)] _cleanup: ScenarioStateCleanup) {}
+
+#[cfg(test)]
+mod tests {
+    //! Runtime controls for failed-scenario cleanup and context isolation.
+
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    use rstest_bdd_harness_gpui::{
+        GpuiHarness,
+        HarnessAdapter,
+        ScenarioMetadata,
+        ScenarioRunRequest,
+        ScenarioRunner,
+    };
+
+    use super::*;
+
+    /// A scenario that panics must drop its cleanup guard, and the next
+    /// scenario must receive a fresh GPUI context with no leaked windows.
+    #[test]
+    #[serial]
+    fn failed_gpui_scenario_cleans_up_and_next_is_isolated() {
+        let metadata = || {
+            ScenarioMetadata::new(
+                "tests/features/gpui_i18n_status.feature",
+                "Failed scenario cleanup control",
+                1,
+                Vec::new(),
+            )
+        };
+        let failing = ScenarioRunRequest::new(
+            metadata(),
+            ScenarioRunner::new(|mut cx: TestAppContext| {
+                let _cleanup = scenario_state_cleanup();
+                assign_shell(&mut cx, Localizer::new(), Locale::en_gb());
+                assert!(
+                    cx.windows().len() == 1,
+                    "Given step should create exactly one shell window"
+                );
+                assert!(
+                    assert_shared_harness_context(&cx).is_ok(),
+                    "the shared context helper should read the shell status"
+                );
+                panic!("intentional GPUI scenario panic for cleanup qualification");
+            }),
+        );
+
+        let failure = catch_unwind(AssertUnwindSafe(|| GpuiHarness::new().run(failing)));
+        assert!(
+            failure.is_err(),
+            "the failing GPUI scenario must propagate its panic"
+        );
+        assert!(
+            with_state(|state| state.shell.is_none()),
+            "the cleanup guard must clear the shell after a panic"
+        );
+        assert!(
+            with_state(|state| state.context_pointer.is_none()),
+            "the cleanup guard must clear the recorded context after a panic"
+        );
+
+        let next = ScenarioRunRequest::new(
+            metadata(),
+            ScenarioRunner::new(|mut cx: TestAppContext| {
+                assert!(
+                    with_state(|state| state.shell.is_none()),
+                    "a new scenario must start with reset scenario state"
+                );
+                assert!(
+                    cx.windows().is_empty(),
+                    "a new scenario must receive a fresh GPUI context"
+                );
+                let _cleanup = scenario_state_cleanup();
+                assign_shell(&mut cx, Localizer::new(), Locale::en_gb());
+                status_line(&cx)
+                    .expect("the fresh scenario should read the shell status")
+                    .contains("Draw")
+            }),
+        );
+        let isolated = GpuiHarness::new()
+            .run(next)
+            .expect("the follow-up GPUI scenario should run");
+        assert!(
+            isolated,
+            "the follow-up scenario should observe the default English status"
+        );
+        assert!(
+            with_state(|state| state.shell.is_none()),
+            "the cleanup guard must clear the shell after a successful scenario"
+        );
+    }
+}
