@@ -139,7 +139,11 @@ const REVIEWED_PYTEST_SCRIPTS: &[&[&str]] = &[
         "scripts/tests/test_integration_test_inventory_cli.py",
     ],
     &["scripts/tests/test_release_publish_intent.py"],
-    &["scripts/tests/test_format_markdown.py"],
+    &[
+        "scripts/tests/test_format_markdown.py",
+        "scripts/tests/test_format_markdown_guard.py",
+        "scripts/tests/test_format_markdown_write.py",
+    ],
 ];
 
 /// Matches a pytest route built from the shared prefix, a reviewed script set,
@@ -173,7 +177,11 @@ const REVIEWED_RUFF_SOURCES: &[&[&str]] = &[
     ],
     &[
         "scripts/format_markdown.py",
+        "scripts/format_markdown_write.py",
+        "scripts/format_markdown_test_support.py",
         "scripts/tests/test_format_markdown.py",
+        "scripts/tests/test_format_markdown_guard.py",
+        "scripts/tests/test_format_markdown_write.py",
     ],
 ];
 

@@ -59,10 +59,15 @@ and the vendored copy must remain byte-for-byte identical to its pinned
 upstream source; the vendored users' guide matches the formatter and is not
 excluded. `mdtablefix` has no per-file ignore, and `--git` cannot be combined
 with explicit paths. Explicit paths also install the formatter's unguarded
-conflict policy, so the wrapper reproduces the paused-operation refusal itself
-for `--in-place` runs and forwards every remaining path as one argument.
-`make format-markdown-test` runs the wrapper's regression tests; `mdtablefix`
-0.6.1 supports the selection and escaping, and CI pins 0.6.1.
+conflict policy, so in-place runs format each path through the formatter's
+print mode and `scripts/format_markdown_write.py` replaces a drifting file only
+after asking the governing Git directory, with repository-redirection variables
+removed, whether a merge, rebase, revert, or cherry-pick is paused. That check
+runs immediately before the atomic replacement and preserves the formatter's
+refusal of conflicted Markdown and its leave-alone rule for a target changed
+after it was read. `make format-markdown-test` runs the wrapper's regression
+tests; `mdtablefix` 0.6.1 supports the selection and escaping, and CI pins
+0.6.1.
 
 Run the required commit gates sequentially:
 

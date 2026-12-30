@@ -7,21 +7,23 @@
 
 `mdtablefix --git --include-untracked` selects exactly the Markdown files Git
 reports: it applies a case-insensitive extension filter, skips symlinks and
-paths outside the tree, deduplicates hard links, and, under `--in-place`,
-refuses to rewrite a file carrying conflict markers while a merge, rebase,
-revert, or cherry-pick is paused.
+paths outside the tree, and deduplicates hard links. Under `--in-place` it
+also asks the Git directory immediately before each replacement and refuses
+to rewrite a file carrying conflict markers while a merge, rebase, revert, or
+cherry-pick is paused.
 
 `mdtablefix` has no per-file ignore, and `--git` cannot be combined with an
-explicit file list. This wrapper therefore asks the formatter for its own
-selection with `--git --include-untracked --list-files`, decodes the escaped
-path names, drops the vendored upstream guides, and passes each remaining path
-to the formatter as one argument. Explicit positional arguments install the
-formatter's unguarded conflict policy, so the wrapper applies the same
-refusal itself for `--in-place` runs while a Git operation is paused.
+explicit file list. This wrapper asks the formatter for its own selection with
+`--git --include-untracked --list-files`, decodes the escaped path names,
+drops the vendored upstream guides, and passes each remaining path as one
+argument. Explicit positional arguments install the formatter's unguarded
+conflict policy, so in-place runs use the formatter's print mode and replace
+each drifting file through `format_markdown_write`, which asks the governing
+Git directory immediately before the swap.
 
-The formatter's exit status is relayed unchanged. A selection, guard, or
-formatter failure exits `2`; an empty selection succeeds without reading
-standard input.
+The formatter's `--check` exit status is relayed unchanged. A selection,
+guard, or formatter failure exits `2`; an empty selection succeeds without
+reading standard input.
 
 Examples
 --------
@@ -35,32 +37,16 @@ from __future__ import annotations
 
 import argparse
 import collections.abc as cabc
-import os
 import subprocess
 import sys
 import typing as typ
-from pathlib import Path
 
-#: The shortest run that begins a Git conflict marker line.
-_MARKER_RUN = 7
-#: The three marker forms one conflicted hunk carries, in Git's order.
-_MARKERS = ("<", "=", ">")
-#: The entries a Git directory holds only while an operation is paused.
-_IN_PROGRESS = (
-    "MERGE_HEAD",
-    "rebase-merge",
-    "rebase-apply",
-    "CHERRY_PICK_HEAD",
-    "REVERT_HEAD",
-)
-#: The status the formatter reports when `--check` finds drift.
-_DRIFT_STATUS = 1
-#: The status the wrapper reports when a selection, guard, or formatter fails.
-_ERROR_STATUS = 2
+from format_markdown_write import ERROR_STATUS as _ERROR_STATUS
+from format_markdown_write import format_in_place
 
 
 class SelectionError(RuntimeError):
-    """The formatter selection or conflict guard could not be resolved."""
+    """The formatter selection could not be resolved."""
 
 
 def _decode_listed(line: str) -> str:
@@ -87,16 +73,13 @@ def _decode_listed(line: str) -> str:
 def _run_formatter(
     formatter: str,
     arguments: cabc.Sequence[str],
-    *,
-    capture: bool,
-) -> subprocess.CompletedProcess[str]:
-    """Run one formatter command, reporting a missing binary as an error."""
+) -> subprocess.CompletedProcess[bytes]:
+    """Run one captured formatter command, rejecting I/O failures."""
     try:
         return subprocess.run(
             [formatter, *arguments],
             check=False,
-            capture_output=capture,
-            text=True,
+            capture_output=True,
         )
     except OSError as error:
         message = f"cannot run {formatter}: {error}"
@@ -108,12 +91,15 @@ def _listed(formatter: str) -> list[str]:
     result = _run_formatter(
         formatter,
         ("--git", "--include-untracked", "--list-files"),
-        capture=True,
     )
     if result.returncode != 0:
-        diagnostic = result.stderr.strip() or f"exit status {result.returncode}"
+        diagnostic = (
+            result.stderr.decode("utf-8", "replace").strip()
+            or f"exit status {result.returncode}"
+        )
         raise SelectionError(diagnostic)
-    lines = result.stdout.split("\n")
+    output = result.stdout.decode("utf-8")
+    lines = output.split("\n")
     if lines and lines[-1] == "":
         lines.pop()
     return [_decode_listed(line) for line in lines]
@@ -125,138 +111,21 @@ def _selected(formatter: str, vendor: cabc.Iterable[str]) -> list[str]:
     return [path for path in _listed(formatter) if path not in skipped]
 
 
-def _has_conflict_markers(text: str) -> bool:
-    """Whether text carries all three conflict marker forms at line starts."""
-    lines = text.split("\n")
-    return all(
-        any(line.startswith(marker * _MARKER_RUN) for line in lines)
-        for marker in _MARKERS
-    )
-
-
-def _git_directory() -> Path:
-    """Return the absolute Git directory governing the working tree."""
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "--absolute-git-dir"],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-    except OSError as error:
-        message = f"cannot run git: {error}"
-        raise SelectionError(message) from error
-    if result.returncode != 0:
-        diagnostic = result.stderr.strip() or f"exit status {result.returncode}"
-        raise SelectionError(f"git rev-parse --absolute-git-dir: {diagnostic}")
-    reported = result.stdout
-    if reported.endswith("\n"):
-        reported = reported[:-1]
-    if reported.endswith("\r"):
-        reported = reported[:-1]
-    if not reported:
-        message = "git rev-parse --absolute-git-dir named no directory"
-        raise SelectionError(message)
-    return Path(reported)
-
-
-def _entry_present(path: Path) -> bool:
-    """Whether path exists, reporting failures other than absence."""
-    try:
-        os.lstat(path)
-    except FileNotFoundError:
-        return False
-    except OSError as error:
-        message = f"reading {path}: {error}"
-        raise SelectionError(message) from error
-    return True
-
-
-def _operation_paused(git_dir: Path) -> bool:
-    """Whether a merge, rebase, revert, or cherry-pick is paused."""
-    return any(_entry_present(git_dir / name) for name in _IN_PROGRESS)
-
-
-def _has_markers(path: str) -> bool:
-    """Whether the file at path carries conflict markers."""
-    try:
-        text = Path(path).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        message = f"reading {path}: {error}"
-        raise SelectionError(message) from error
-    return _has_conflict_markers(text)
-
-
-def _drifts(path: str, formatter: str, rules: cabc.Sequence[str]) -> bool:
-    """Whether the formatter would rewrite path, by its own `--check`."""
-    result = _run_formatter(
-        formatter,
-        ("--check", *rules, "--", path),
-        capture=True,
-    )
-    if result.returncode not in {0, _DRIFT_STATUS}:
-        diagnostic = result.stderr.strip() or f"exit status {result.returncode}"
-        raise SelectionError(f"mdtablefix --check {path}: {diagnostic}")
-    return result.returncode == _DRIFT_STATUS
-
-
-def _conflicted_drifters(
-    paths: cabc.Iterable[str],
-    formatter: str,
-    rules: cabc.Sequence[str],
-    git_dir: Path,
-) -> list[str]:
-    """Return selected files the paused-operation guard must refuse."""
-    if not _operation_paused(git_dir):
-        return []
-    marked = [path for path in paths if _has_markers(path)]
-    return [path for path in marked if _drifts(path, formatter, rules)]
-
-
-def _refusal(path: str) -> str:
-    """Return the refusal for one file the guard declines to rewrite."""
-    return (
-        f"refusing to rewrite {path}: it contains conflict markers and a merge, "
-        "rebase, revert, or cherry-pick is in progress. Resolve it first."
-    )
-
-
 def _check_paths(
     paths: cabc.Sequence[str],
     formatter: str,
     rules: cabc.Sequence[str],
 ) -> int:
     """Run the formatter's check over every selected path."""
-    result = _run_formatter(
-        formatter,
-        ("--check", *rules, "--", *paths),
-        capture=False,
-    )
-    return result.returncode
-
-
-def _in_place_paths(
-    paths: cabc.Sequence[str],
-    formatter: str,
-    rules: cabc.Sequence[str],
-) -> int:
-    """Rewrite selected paths while preserving the paused-operation guard."""
-    refused = _conflicted_drifters(paths, formatter, rules, _git_directory())
-    refused_set = set(refused)
-    remaining = [path for path in paths if path not in refused_set]
-    if refused:
-        for path in refused:
-            print(_refusal(path), file=sys.stderr)
-    if remaining:
-        result = _run_formatter(
-            formatter,
-            ("--in-place", *rules, "--", *remaining),
-            capture=False,
+    try:
+        result = subprocess.run(
+            [formatter, "--check", *rules, "--", *paths],
+            check=False,
         )
-        if refused:
-            return _ERROR_STATUS
-        return result.returncode
-    return _ERROR_STATUS if refused else 0
+    except OSError as error:
+        print(f"format-markdown: cannot run {formatter}: {error}", file=sys.stderr)
+        return _ERROR_STATUS
+    return result.returncode
 
 
 def select_and_format(
@@ -266,35 +135,35 @@ def select_and_format(
     formatter: str,
     vendor: cabc.Sequence[str],
 ) -> int:
-    """Select, guard, and format the repository's Markdown.
+    """Select and format the repository's Markdown.
 
     Parameters
     ----------
     rules
         The formatter's own flags, collected after `--` on the command line.
     mode
-        Report drift and fail on it, or rewrite the drifting files.
+        Report drift and fail on it, or rewrite the drifting files in place.
     formatter
         The formatter executable to run, named on `PATH` or by absolute path.
     vendor
-        Selected files to leave untouched.
+        Selected paths to leave untouched.
 
     Returns
     -------
     int
-        The formatter's exit status, or `2` when the selection or guard cannot
-        be resolved.
+        The formatter's check exit status, `0` for a successful in-place run,
+        or `2` when selection, the conflict guard, or formatting fails.
     """
     try:
         paths = _selected(formatter, vendor)
-        if not paths:
-            return 0
-        if mode == "in-place":
-            return _in_place_paths(paths, formatter, rules)
-        return _check_paths(paths, formatter, rules)
     except SelectionError as error:
         print(f"format-markdown: {error}", file=sys.stderr)
         return _ERROR_STATUS
+    if not paths:
+        return 0
+    if mode == "in-place":
+        return format_in_place(paths, formatter, rules)
+    return _check_paths(paths, formatter, rules)
 
 
 def run(
@@ -311,17 +180,17 @@ def run(
     rules
         The formatter's own flags, collected after `--`.
     mode
-        Report drift and fail on it, or rewrite the drifting files.
+        Report drift and fail on it, or rewrite the drifting files in place.
     formatter
         The formatter executable to run.
     vendor
-        Selected files to leave untouched.
+        Selected paths to leave untouched.
 
     Returns
     -------
     int
-        The formatter's exit status, or `2` when the selection or guard cannot
-        be resolved.
+        The formatter's check exit status, `0` for a successful in-place run,
+        or `2` when selection, the conflict guard, or formatting fails.
     """
     return select_and_format(
         rules or (),

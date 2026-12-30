@@ -153,10 +153,11 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   spaces; explicit paths also make `mdtablefix 0.6.1` install
   `ConflictGuard::unguarded()`, so `--in-place` could rewrite conflicted
   Markdown during a paused merge or rebase. The wrapper now decodes every
-  listed path, passes each as a single argument, and applies the same
-  paused-operation refusal for `--in-place`, with regression tests for
-  escaped/space paths and for refusing a conflicted file while formatting a
-  clean one.
+  listed path, passes each as a single argument, and performs the paused-
+  operation refusal at each replacement through `format_markdown_write.py`,
+  with regression tests for escaped/space paths, repository-redirection
+  variables, carriage-return path characters, a merge starting during a run,
+  and refusing a conflicted file while formatting a clean one.
 - Observation: the upstream `mdtablefix` 0.6.0 source already contained both
   `--list-files` and `--include-untracked`; the Make comment therefore records
   0.6.0 as the minimum, while CI pins 0.6.1.
@@ -214,12 +215,15 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   `mdtablefix --git --include-untracked --list-files` for the formatter's own
   selection, decodes its escaped paths, drops only the vendored upstream
   migration guide (`UPSTREAM_BDD_GUIDES`), and forwards each remaining path as
-  one argument; the wrapper reproduces the paused-operation conflict refusal for
-  `--in-place`. Rationale: `make check-fmt` must pass on the actual tree
-  without rewriting the byte-for-byte imported upstream migration guide, while
-  the users' guide passes `mdtablefix --check` unchanged. A Make word list
-  split paths containing spaces and could not decode `mdtablefix`'s `\\`, `\n`,
-  and `\r` escapes, and explicit paths install `ConflictGuard::unguarded()` in
+  one argument; for `--in-place`, the wrapper formats through print mode and
+  replaces each drifting file through `scripts/format_markdown_write.py`, which
+  asks the Git directory immediately before the atomic swap and reproduces the
+  paused-operation conflict refusal, removing Git redirection variables.
+  Rationale: `make check-fmt` must pass on the actual tree without rewriting
+  the byte-for-byte imported upstream migration guide, while the users' guide
+  passes `mdtablefix --check` unchanged. A Make word list split paths
+  containing spaces and could not decode `mdtablefix`'s `\\`, `\n`, and `\r`
+  escapes, and explicit paths install `ConflictGuard::unguarded()` in
   `mdtablefix` 0.6.1, so the earlier `MDTABLEFIX_FILES` approach bypassed the
   conflict guard. The wrapper preserves filename fidelity and the formatter's
   guard semantics, and the reviewed `uv` route is classified in
@@ -717,17 +721,26 @@ Validation notes (2026-12-28 to 2026-12-29):
   `make check-fmt`, `make spelling`, `make workflow-contracts`,
   `make interrogate`, and `make lint`; its `mdtablefix` version pin is `0.6.1`.
 - Repair validation after the local CodeRabbit findings (2026-12-30):
-  `make format-markdown-test` (ruff format, ruff check, and 11 pytest tests)
-  passed; `make interrogate` passed at 100% coverage for both new scripts;
+  `make format-markdown-test` (ruff format, ruff check, and 18 pytest tests)
+  passed; `make interrogate` passed at 100% coverage for the wrapper modules;
   `make check-fmt` passed (79 files left unchanged); `make markdownlint` passed
   (80 files, 0 issues, including `make spelling` and 23 inventory pytest
   checks); `make spelling` passed;
   `cargo nextest run --profile default --test runner_contract --all-features`
   passed 505/505; `make lint` passed; `make typecheck` passed; `make test`
   passed 1498/1498 nextest tests (1 skipped) with all doctests passing and the
-  11 wrapper pytest tests; `make nixie` and `make workflow-contracts` passed.
+  18 wrapper pytest tests; `make nixie` and `make workflow-contracts` passed.
   Repair logs use the branch template
   `/tmp/<action>-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`.
+- Second repair validation after the write-boundary CodeRabbit findings
+  (2026-12-30): `make format-markdown-test` passed with 18 pytest tests;
+  `make interrogate` passed at 100% over 183 documented definitions;
+  `cargo nextest run --profile default --test runner_contract --all-features`
+  passed 505/505; `make check-fmt` passed (79 files unchanged);
+  `make markdownlint` passed (80 files, 0 issues); `make spelling` passed;
+  `make lint` passed; `make typecheck` passed; `make test` passed 1498/1498
+  nextest tests (1 skipped), all doctests, and the 18 wrapper pytest tests;
+  `make nixie` and `make workflow-contracts` passed.
 
 Runtime qualification (2026-12-29):
 
@@ -790,3 +803,9 @@ introduced.
   `scripts/format_markdown.py` wrapper route, add `make format-markdown-test` to
   `make test`, and extend the build-standard classifier and environment clear
   lists for the exact wrapper route.
+- 2026-12-30 (second repair): local CodeRabbit review of the wrapper raised
+  Git-directory path carriage returns, inherited `GIT_DIR` redirection, and a
+  check-then-rewrite race. The wrapper now formats each drifting file through
+  print mode and replaces it through `scripts/format_markdown_write.py` with a
+  per-file write-boundary pause check, a redirection-free Git environment, and
+  byte-preserving path decoding; the wrapper test suite has 18 pytest tests.
