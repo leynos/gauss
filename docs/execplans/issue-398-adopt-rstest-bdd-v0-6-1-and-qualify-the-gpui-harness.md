@@ -356,9 +356,12 @@ Delivery record:
 - Hosted status on `dcaa6fa4b823673f3d34de77dad315c0b927d95f` (tree of
   `62027de`): CI run 52758965492 success, Release Dry Run 52758965594 success,
   CodeScene Code Health Review success; merge state CLEAN.
-- Hosted status on the final documentation head
-  `98fc966eafbd4fe5a4dc5f94e5bdc88d71c5e137`: CI run 52764542557 success,
-  Release Dry Run 52764542572 success, CodeScene Code Health Review success;
+- Hosted status on `98fc966eafbd4fe5a4dc5f94e5bdc88d71c5e137`: CI run
+  52764542557 success, Release Dry Run 52764542572 success, CodeScene Code
+  Health Review success.
+- Hosted status on the final head
+  `6496c25d8e1ab63f999f11e545ece18016950746`: CI run 52778856910 success,
+  Release Dry Run 52778857072 success, CodeScene Code Health Review success;
   merge state CLEAN.
 - Final sequential local gates on `98fc966`: `make check-fmt` (79 files
   unchanged), `make markdownlint` (80 files, 0 issues), `make spelling`,
