@@ -49,16 +49,20 @@ by their exact arguments. It does not read the Python scripts those commands
 run, so it cannot notice a script that is edited, missing, or that starts other
 commands. Review script changes as ordinary code.
 
-`make fmt` and `make check-fmt` also run `mdtablefix`. The build standard
-passes the Git-selected Markdown list through `mdtablefix --list-files` and
-filters out the byte-for-byte vendored upstream migration guide,
-`docs/rstest-bdd-v0-6-0-migration-guide.md`. That guide does not match this
-repository's paragraph wrapping on two lines, and the vendored copy must remain
-byte-for-byte identical to its pinned upstream source; the vendored users'
-guide matches the formatter and is not excluded. `mdtablefix` has no per-file
-ignore, so `UPSTREAM_BDD_GUIDES` is the narrow exclusion; if `--list-files`
-cannot run, Make falls back to the reviewed `--git --include-untracked`
-selection. `mdtablefix` 0.6.0 or later supports both modes; CI pins 0.6.1.
+`make fmt` and `make check-fmt` also run `mdtablefix` through
+`scripts/format_markdown.py`. The wrapper asks
+`mdtablefix --git --include-untracked --list-files` for the formatter's own
+selection, decodes the path escaping it uses, and drops the byte-for-byte
+vendored upstream migration guide, `docs/rstest-bdd-v0-6-0-migration-guide.md`.
+That guide does not match this repository's paragraph wrapping on two lines,
+and the vendored copy must remain byte-for-byte identical to its pinned
+upstream source; the vendored users' guide matches the formatter and is not
+excluded. `mdtablefix` has no per-file ignore, and `--git` cannot be combined
+with explicit paths. Explicit paths also install the formatter's unguarded
+conflict policy, so the wrapper reproduces the paused-operation refusal itself
+for `--in-place` runs and forwards every remaining path as one argument.
+`make format-markdown-test` runs the wrapper's regression tests; `mdtablefix`
+0.6.1 supports the selection and escaping, and CI pins 0.6.1.
 
 Run the required commit gates sequentially:
 

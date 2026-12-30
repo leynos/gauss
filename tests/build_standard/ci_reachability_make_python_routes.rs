@@ -8,11 +8,11 @@
 //! `ci_reachability_make_*` readers and shares their `Route` and `exact_words`
 //! helpers.
 
-use super::{Route, exact_words};
+use super::{PROBE_MDTABLEFIX, Route, exact_words};
 
 /// Recognizes only current exact UV routes; unfamiliar versions and scripts remain gaps.
-pub(super) fn classify_uv(arguments: &[String]) -> Result<Route, String> {
-    if is_reviewed_uv_route(arguments) {
+pub(super) fn classify_uv(arguments: &[String], controlled: bool) -> Result<Route, String> {
+    if is_reviewed_uv_route(arguments, controlled) {
         Ok(Route::NonSuite)
     } else if let Some(reason) = whitaker_route_gap(arguments) {
         Err(reason.to_owned())
@@ -23,8 +23,9 @@ pub(super) fn classify_uv(arguments: &[String]) -> Result<Route, String> {
 
 /// Checks exact reviewed UV routes in order and stops at the first match.
 /// For example, a checker match returns `true` without probing later contract routes.
-fn is_reviewed_uv_route(arguments: &[String]) -> bool {
+fn is_reviewed_uv_route(arguments: &[String], controlled: bool) -> bool {
     is_checker(arguments)
+        || is_format_markdown(arguments, controlled)
         || is_python_test(arguments)
         || is_ruff(arguments)
         || is_spelling_builder(arguments)
@@ -73,6 +74,33 @@ fn is_checker(arguments: &[String]) -> bool {
     )
 }
 
+/// Recognizes the Markdown formatter wrapper route and its exact arguments.
+fn is_format_markdown(arguments: &[String], controlled: bool) -> bool {
+    let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    let [
+        "run",
+        "scripts/format_markdown.py",
+        "--formatter",
+        formatter,
+        "--vendor",
+        "docs/rstest-bdd-v0-6-0-migration-guide.md",
+        "--mode",
+        mode,
+        "--",
+        "--wrap",
+        "--renumber",
+        "--breaks",
+        "--ellipsis",
+        "--fences",
+    ] = words.as_slice()
+    else {
+        return false;
+    };
+    let formatter_is_reviewed =
+        *formatter == "mdtablefix" || (controlled && *formatter == PROBE_MDTABLEFIX);
+    formatter_is_reviewed && matches!(*mode, "check" | "in-place")
+}
+
 /// Recognizes only the repository-pinned pytest routes and their complete selectors.
 ///
 /// Every route shares one pinned dependency set; only the reviewed script list
@@ -111,6 +139,7 @@ const REVIEWED_PYTEST_SCRIPTS: &[&[&str]] = &[
         "scripts/tests/test_integration_test_inventory_cli.py",
     ],
     &["scripts/tests/test_release_publish_intent.py"],
+    &["scripts/tests/test_format_markdown.py"],
 ];
 
 /// Matches a pytest route built from the shared prefix, a reviewed script set,
@@ -141,6 +170,10 @@ const REVIEWED_RUFF_SOURCES: &[&[&str]] = &[
     &[
         "scripts/release_publish_intent.py",
         "scripts/tests/test_release_publish_intent.py",
+    ],
+    &[
+        "scripts/format_markdown.py",
+        "scripts/tests/test_format_markdown.py",
     ],
 ];
 

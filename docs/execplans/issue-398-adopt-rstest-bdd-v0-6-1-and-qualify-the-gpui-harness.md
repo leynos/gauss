@@ -142,10 +142,21 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   byte-for-byte upstream v0.6.0 migration guide at its v0.6.1 async paragraph,
   reporting `+2 -2`; direct `mdtablefix --check` passes the v0.6.1 users' guide
   unchanged. `mdtablefix 0.6.1` has `--list-files` but no per-file ignore and
-  cannot combine `--git` with explicit file arguments. Impact: the Makefile
-  filters only the migration guide from the selection without editing vendored
-  bytes; the build-standard source grant and fixture environment clear lists
-  were extended for the exact new Make variable line.
+  cannot combine `--git` with explicit file arguments. Impact: the Markdown
+  formatter wrapper filters only the migration guide from the formatter's
+  selection without editing vendored bytes; the build-standard UV route,
+  fixture environment clear lists, and developers' guide were updated for the
+  reviewed wrapper route.
+- Observation: the first narrow `MDTABLEFIX_FILES` Make word-list filter was
+  rejected by local `coderabbit review --agent` on two verified safety points.
+  `--list-files` escapes `\\`, `\n`, and `\r` and Make splits paths containing
+  spaces; explicit paths also make `mdtablefix 0.6.1` install
+  `ConflictGuard::unguarded()`, so `--in-place` could rewrite conflicted
+  Markdown during a paused merge or rebase. The wrapper now decodes every
+  listed path, passes each as a single argument, and applies the same
+  paused-operation refusal for `--in-place`, with regression tests for
+  escaped/space paths and for refusing a conflicted file while formatting a
+  clean one.
 - Observation: the upstream `mdtablefix` 0.6.0 source already contained both
   `--list-files` and `--include-untracked`; the Make comment therefore records
   0.6.0 as the minimum, while CI pins 0.6.1.
@@ -198,16 +209,23 @@ preserves handles, short-lived visual contexts, cleanup, and isolation.
   and no async step forms (Tokio is only a transitive dependency of
   `rstest-bdd` and GPUI); the `0.6.1` Tokio runner fix is inapplicable.
   Date/Author: 2026-12-28, implementation session.
-- D4. Decision: add only the vendored upstream migration guide to
-  `UPSTREAM_BDD_GUIDES` in `Makefile`, and derive `MDTABLEFIX_FILES` from
-  `mdtablefix --list-files` with a fallback to `--git --include-untracked`.
-  Rationale: `make check-fmt` must pass on the actual tree without rewriting
-  the byte-for-byte imported upstream migration guide, while the users' guide
-  passes `mdtablefix --check` unchanged and remains formatted; the fallback
-  keeps the controlled dry-run contract provable with its private probe names,
-  and the exact new shell assignment is reviewed in
-  `tests/build_standard/ci_reachability_make_source.rs`. Date/Author:
-  2026-12-28, implementation session.
+- D4. Decision: route `make fmt` and `make check-fmt` through
+  `scripts/format_markdown.py`, which asks
+  `mdtablefix --git --include-untracked --list-files` for the formatter's own
+  selection, decodes its escaped paths, drops only the vendored upstream
+  migration guide (`UPSTREAM_BDD_GUIDES`), and forwards each remaining path as
+  one argument; the wrapper reproduces the paused-operation conflict refusal for
+  `--in-place`. Rationale: `make check-fmt` must pass on the actual tree
+  without rewriting the byte-for-byte imported upstream migration guide, while
+  the users' guide passes `mdtablefix --check` unchanged. A Make word list
+  split paths containing spaces and could not decode `mdtablefix`'s `\\`, `\n`,
+  and `\r` escapes, and explicit paths install `ConflictGuard::unguarded()` in
+  `mdtablefix` 0.6.1, so the earlier `MDTABLEFIX_FILES` approach bypassed the
+  conflict guard. The wrapper preserves filename fidelity and the formatter's
+  guard semantics, and the reviewed `uv` route is classified in
+  `tests/build_standard/ci_reachability_make_python_routes.rs`. Date/Author:
+  2026-12-28; revised 2026-12-30 after local CodeRabbit findings,
+  implementation session.
 - D5. Decision: reconcile `docs/developers-guide.md` with the current tree
   and PR #337 without adopting or absorbing PR #337. Rationale: the baseline has
   `serial_test = "4"` and `#[serial]` attributes, and PR #337 is a separate
@@ -646,8 +664,9 @@ Post-migration graph evidence (2026-12-28):
 
 Validation notes (2026-12-28 to 2026-12-29):
 
-- `make check-fmt` exited 0 after narrowing the Makefile guide filter to the
-  migration guide only: 79 files left unchanged.
+- `make check-fmt` exited 0 after routing the Markdown selection through
+  `scripts/format_markdown.py` with the migration guide excluded: 79 files left
+  unchanged.
 - `make markdownlint` passed (including `make spelling` and the 23 inventory
   pytest checks), `make nixie` passed, `make workflow-contracts` exited 0,
   `make interrogate` passed with 100% coverage, `make spelling-exceptions-test`
@@ -697,6 +716,18 @@ Validation notes (2026-12-28 to 2026-12-29):
   above; no manifest or lockfile changed after it. The CI workflow runs
   `make check-fmt`, `make spelling`, `make workflow-contracts`,
   `make interrogate`, and `make lint`; its `mdtablefix` version pin is `0.6.1`.
+- Repair validation after the local CodeRabbit findings (2026-12-30):
+  `make format-markdown-test` (ruff format, ruff check, and 9 pytest tests)
+  passed; `make interrogate` passed at 100% coverage for both new scripts;
+  `make check-fmt` passed (79 files left unchanged); `make markdownlint` passed
+  (80 files, 0 issues, including `make spelling` and 23 inventory pytest
+  checks); `make spelling` passed;
+  `cargo nextest run --profile default --test runner_contract --all-features`
+  passed 505/505; `make lint` passed; `make typecheck` passed; `make test`
+  passed 1498/1498 nextest tests (1 skipped) with all doctests passing and the
+  9 wrapper pytest tests; `make nixie` and `make workflow-contracts` passed.
+  Repair logs use the branch template
+  `/tmp/<action>-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`.
 
 Runtime qualification (2026-12-29):
 
@@ -753,3 +784,9 @@ introduced.
 - 2026-12-28: Initial plan created after baseline reconnaissance; status set to
   IN PROGRESS because the user authorized end-to-end implementation and
   delivery.
+- 2026-12-30: Revised D4 and the `mdtablefix` selection notes after local
+  `coderabbit review --agent` findings on Make path splitting/escaping and the
+  bypassed conflict guard. `make fmt` and `make check-fmt` now run the reviewed
+  `scripts/format_markdown.py` wrapper route, add `make format-markdown-test` to
+  `make test`, and extend the build-standard classifier and environment clear
+  lists for the exact wrapper route.

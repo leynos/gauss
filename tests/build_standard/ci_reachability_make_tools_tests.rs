@@ -233,3 +233,24 @@ fn uv_accepts_only_the_interrogate_gate(#[case] command: &[&str], #[case] accept
         assert!(result.is_err(), "unexpected route for {command:?}");
     }
 }
+
+/// The Markdown formatter wrapper is a reviewed non-suite route in both modes.
+///
+/// For example, the exact `check-fmt` wrapper argv is accepted while an extra
+/// rule or a different vendor path remains unresolved.
+#[rstest]
+#[case::check(&["run", "scripts/format_markdown.py", "--formatter", "mdtablefix", "--vendor", "docs/rstest-bdd-v0-6-0-migration-guide.md", "--mode", "check", "--", "--wrap", "--renumber", "--breaks", "--ellipsis", "--fences"], true)]
+#[case::in_place(&["run", "scripts/format_markdown.py", "--formatter", "mdtablefix", "--vendor", "docs/rstest-bdd-v0-6-0-migration-guide.md", "--mode", "in-place", "--", "--wrap", "--renumber", "--breaks", "--ellipsis", "--fences"], true)]
+#[case::extra_rule(&["run", "scripts/format_markdown.py", "--formatter", "mdtablefix", "--vendor", "docs/rstest-bdd-v0-6-0-migration-guide.md", "--mode", "check", "--", "--wrap", "--renumber", "--breaks", "--ellipsis", "--fences", "--help"], false)]
+#[case::other_vendor(&["run", "scripts/format_markdown.py", "--formatter", "mdtablefix", "--vendor", "docs/other.md", "--mode", "check", "--", "--wrap", "--renumber", "--breaks", "--ellipsis", "--fences"], false)]
+#[case::other_script(&["run", "scripts/other.py", "--formatter", "mdtablefix", "--vendor", "docs/rstest-bdd-v0-6-0-migration-guide.md", "--mode", "check", "--", "--wrap", "--renumber", "--breaks", "--ellipsis", "--fences"], false)]
+fn uv_accepts_only_the_markdown_formatter_route(#[case] command: &[&str], #[case] accepted: bool) {
+    let mut words = vec!["uv"];
+    words.extend_from_slice(command);
+    let result = classify_words(&owned_words(&words), false);
+    if accepted {
+        assert_eq!(result, Ok(Route::NonSuite));
+    } else {
+        assert!(result.is_err(), "unexpected route for {command:?}");
+    }
+}
