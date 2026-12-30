@@ -522,24 +522,27 @@ Completed provenance record:
 The historical import `docs/rstest-bdd-v0-5-0-migration-guide.md` is unchanged
 at SHA-256 `508d5b55cb2025915ced366b917a2327e572a6aa920fd290684b858b7afa2abc`.
 The imported guides retain their bytes, including links. The table below maps
-every relative link target in both imported guides to its intended destination
-for local readers. Links to upstream-only documents resolve to the upstream
-repository at the pinned commit and are not vendored in Gauss; the
-`users-guide.md` relative targets in the migration guide resolve to the
-vendored users' guide rather than to Gauss's own `docs/users-guide.md`. No
-vendored bytes are edited to rewrite these links.
+every relative link target in both imported guides to both its actual local
+resolution and its intended destination for local readers. Links to
+upstream-only documents resolve as files only in the upstream repository at the
+pinned commit and are not vendored in Gauss; `developers-guide.md` resolves
+locally to Gauss's own `docs/developers-guide.md`, not the upstream document,
+and the `users-guide.md` relative targets in the migration guide resolve
+locally to Gauss's `docs/users-guide.md` at anchors that do not exist there,
+while the intended documents are the vendored rstest-bdd guides. No vendored
+bytes are edited to rewrite these links.
 
-| Imported guide                              | Target as written                                                                                                                                                                                | Intended destination                                                                                                     |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `developers-guide.md`                                                                                                                                                                            | Upstream `docs/developers-guide.md` at `8af5c213384660dba3ce095386d735974b899d62` (upstream-only)                        |
-| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `rstest-bdd-design.md`, `rstest-bdd-design.md#2763-v060-beta2-quick-wins`, `#2761-borrow-constraint-exposed-by-gpui-adoption`, `#2762-interim-gpui-state-pattern`, `#2765-v070-pre-100-redesign` | Upstream `docs/rstest-bdd-design.md` at the pinned commit, with matching anchors (upstream-only)                         |
-| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-006-fallible-scenario-functions.md`                                                                                                                                                         | Upstream `docs/adr-006-fallible-scenario-functions.md` at the pinned commit (upstream-only)                              |
-| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-007-harness-context-injection.md` (inline and reference-definition links)                                                                                                                   | Upstream `docs/adr-007-harness-context-injection.md` at the pinned commit (upstream-only)                                |
-| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-009-consistent-implicit-fixture-name-normalization.md`                                                                                                                                      | Upstream `docs/adr-009-consistent-implicit-fixture-name-normalization.md` at the pinned commit (upstream-only)           |
-| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-012-guard-based-stepcontext-borrowing.md` (reference-definition link)                                                                                                                       | Upstream `docs/adr-012-guard-based-stepcontext-borrowing.md` at the pinned commit (upstream-only)                        |
-| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `users-guide.md#stateful-gpui-scenarios-with-durable-handles`                                                                                                                                    | Vendored `docs/rstest-bdd-users-guide.md#stateful-gpui-scenarios-with-durable-handles` (not Gauss `docs/users-guide.md`) |
-| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `users-guide.md#published-gpui-022-stateful-step-variants`                                                                                                                                       | Vendored `docs/rstest-bdd-users-guide.md#published-gpui-022-stateful-step-variants` (not Gauss `docs/users-guide.md`)    |
-| `docs/rstest-bdd-users-guide.md`            | `v0-6-0-migration-guide.md#migrate-a-stateful-gpui-test`                                                                                                                                         | Vendored `docs/rstest-bdd-v0-6-0-migration-guide.md#migrate-a-stateful-gpui-test`                                        |
+| Imported guide                              | Target as written                                                                                                                                                                                | Actual local resolution                                       | Intended destination                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `developers-guide.md`                                                                                                                                                                            | Gauss `docs/developers-guide.md` (exists, different document) | Upstream `docs/developers-guide.md` at `8af5c213384660dba3ce095386d735974b899d62` (upstream-only)              |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `rstest-bdd-design.md`, `rstest-bdd-design.md#2763-v060-beta2-quick-wins`, `#2761-borrow-constraint-exposed-by-gpui-adoption`, `#2762-interim-gpui-state-pattern`, `#2765-v070-pre-100-redesign` | Missing (`docs/rstest-bdd-design.md` is not present)          | Upstream `docs/rstest-bdd-design.md` at the pinned commit, with matching anchors (upstream-only)               |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-006-fallible-scenario-functions.md`                                                                                                                                                         | Missing                                                       | Upstream `docs/adr-006-fallible-scenario-functions.md` at the pinned commit (upstream-only)                    |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-007-harness-context-injection.md` (inline and reference-definition links)                                                                                                                   | Missing                                                       | Upstream `docs/adr-007-harness-context-injection.md` at the pinned commit (upstream-only)                      |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-009-consistent-implicit-fixture-name-normalization.md`                                                                                                                                      | Missing                                                       | Upstream `docs/adr-009-consistent-implicit-fixture-name-normalization.md` at the pinned commit (upstream-only) |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `adr-012-guard-based-stepcontext-borrowing.md` (reference-definition link)                                                                                                                       | Missing                                                       | Upstream `docs/adr-012-guard-based-stepcontext-borrowing.md` at the pinned commit (upstream-only)              |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `users-guide.md#stateful-gpui-scenarios-with-durable-handles`                                                                                                                                    | Gauss `docs/users-guide.md`; anchor absent in that file       | Vendored `docs/rstest-bdd-users-guide.md#stateful-gpui-scenarios-with-durable-handles`                         |
+| `docs/rstest-bdd-v0-6-0-migration-guide.md` | `users-guide.md#published-gpui-022-stateful-step-variants`                                                                                                                                       | Gauss `docs/users-guide.md`; anchor absent in that file       | Vendored `docs/rstest-bdd-users-guide.md#published-gpui-022-stateful-step-variants`                            |
+| `docs/rstest-bdd-users-guide.md`            | `v0-6-0-migration-guide.md#migrate-a-stateful-gpui-test`                                                                                                                                         | Missing (`docs/v0-6-0-migration-guide.md` is not present)     | Vendored `docs/rstest-bdd-v0-6-0-migration-guide.md#migrate-a-stateful-gpui-test`                              |
 
 All other links in the users' guide are absolute
 `https://github.com/leynos/rstest-bdd/blob/main/...`, docs.rs, or nexte.st URLs
@@ -888,10 +891,11 @@ Assessment-repair runtime qualification (2026-12-30):
   that reborrow.
 - Failed-scenario cleanup and isolation: `tests/gpui_i18n_module.rs` adds
   `failed_gpui_scenario_cleans_up_and_next_is_isolated`. It runs a scenario
-  through `GpuiHarness::new().run(...)` that creates a window and panics;
-  `catch_unwind` observes the propagated panic, the Drop guard clears the shell
-  and recorded context, and a second `GpuiHarness` run starts with empty
-  scenario state and no GPUI windows before exercising a fresh shell.
+  through `GpuiHarness::new().run(...)` that creates a window and panics with a
+  matched deliberate message; `catch_unwind` observes that exact panic payload
+  (so an earlier setup assertion cannot satisfy the control), the Drop guard
+  clears the shell and recorded context, and a second `GpuiHarness` run starts
+  with empty scenario state and no GPUI windows before exercising a fresh shell.
 - Targeted suite: `cargo nextest run --profile default -p gauss --all-features`
   over `gpui_i18n_module`, `gpui_history_open_history_reset`,
   `gpui_file_io_open_dialog`, `gpui_file_io_save_dialog`,
@@ -989,3 +993,11 @@ introduced.
   complete relative-link mapping in the provenance record, the D9 tolerance
   escalation, and the delivery record. The plan remains `IN PROGRESS` until
   `EP-M5` finishes.
+- 2026-12-30 (assessment-repair review fix): local CodeRabbit review found that
+  `failure.is_err()` in the cleanup control could accept a setup-assertion
+  panic as the deliberate failure; it now matches the intentional panic
+  payload. The follow-up assessment also required the relative-link record to
+  distinguish actual local resolutions (including the local
+  `docs/developers-guide.md` and missing `docs/users-guide.md` anchors) from
+  intended destinations; the mapping table now records both columns. The
+  focused i18n target passed 6/6 after the fix.

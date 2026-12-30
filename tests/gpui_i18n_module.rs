@@ -311,6 +311,10 @@ mod tests {
 
     use super::*;
 
+    /// Deliberate panic text, matched so a setup assertion failure cannot be
+    /// mistaken for the scenario failure this control is meant to create.
+    const DELIBERATE_PANIC: &str = "intentional GPUI scenario panic for cleanup qualification";
+
     /// A scenario that panics must drop its cleanup guard, and the next
     /// scenario must receive a fresh GPUI context with no leaked windows.
     #[test]
@@ -337,14 +341,19 @@ mod tests {
                     assert_shared_harness_context(&cx).is_ok(),
                     "the shared context helper should read the shell status"
                 );
-                panic!("intentional GPUI scenario panic for cleanup qualification");
+                panic!("{DELIBERATE_PANIC}");
             }),
         );
 
         let failure = catch_unwind(AssertUnwindSafe(|| GpuiHarness::new().run(failing)));
+        let payload = failure.expect_err("the failing GPUI scenario must propagate its panic");
+        let panic_message = payload
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| payload.downcast_ref::<&'static str>().copied());
         assert!(
-            failure.is_err(),
-            "the failing GPUI scenario must propagate its panic"
+            panic_message.is_some_and(|message| message.contains(DELIBERATE_PANIC)),
+            "the failure must be the deliberate panic, got: {panic_message:?}"
         );
         assert!(
             with_state(|state| state.shell.is_none()),
