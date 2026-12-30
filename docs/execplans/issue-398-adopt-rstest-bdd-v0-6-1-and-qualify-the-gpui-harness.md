@@ -353,18 +353,23 @@ Delivery record:
   issues from the previous assessment are resolved." Its remaining delivery
   checks were the failed CodeScene method-length finding, final hosted CI, and
   EP-M5 completion.
-- Hosted status on the final tree (`dcaa6fa4b823673f3d34de77dad315c0b927d95f`,
-  tree identified by `62027de`): CI run 52758965492 success, Release Dry Run
-  52758965594 success, CodeScene Code Health Review success; merge state CLEAN.
-- Final sequential local gates on `62027de` (same tree as `dcaa6fa`):
-  `make check-fmt` (79 files unchanged), `make markdownlint` (80 files, 0
-  issues), `make spelling`, `make interrogate` (195 definitions, 100%),
-  `make format-markdown-test` (24 pytest), `make nixie`,
-  `make workflow-contracts`, `make lint` (rustdoc, Clippy, Whitaker),
-  `make typecheck`, and `make test` (1499/1499 nextest passed, 1 skipped, all
-  doctests passed, 24 wrapper pytest) exited 0; logs use the
+- Hosted status on `dcaa6fa4b823673f3d34de77dad315c0b927d95f` (tree of
+  `62027de`): CI run 52758965492 success, Release Dry Run 52758965594 success,
+  CodeScene Code Health Review success; merge state CLEAN.
+- Hosted status on the final documentation head
+  `98fc966eafbd4fe5a4dc5f94e5bdc88d71c5e137`: CI run 52764542557 success,
+  Release Dry Run 52764542572 success, CodeScene Code Health Review success;
+  merge state CLEAN.
+- Final sequential local gates on `98fc966`: `make check-fmt` (79 files
+  unchanged), `make markdownlint` (80 files, 0 issues), `make spelling`,
+  `make interrogate` (195 definitions, 100%), `make format-markdown-test` (24
+  pytest), `make nixie`, `make workflow-contracts`, `make lint` (rustdoc,
+  Clippy, Whitaker), `make typecheck`, and `make test` (1499/1499 nextest
+  passed, 1 skipped, all doctests passed, 24 wrapper pytest) exited 0; logs use
+  the
   `/tmp/<target>-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`
-  template. No local gate was waived or unavailable.
+  template. The same sequence passed on the identical code tree of `62027de`.
+  No local gate was waived or unavailable.
 - D9 tolerance escalation is recorded for maintainer visibility without
   claiming separate approval; the delivery proceeds under the maintainer's
   explicit instruction to merge at equilibrium.
