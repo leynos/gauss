@@ -115,10 +115,8 @@ def delayed(
 
     Examples
     --------
-    ```python
-    stalling = delayed(response(0, stdout="a.md\\n"), 5)
-    assert stalling["sleep"] == 5
-    ```
+    >>> delayed({"status": 0}, 5)["sleep"]
+    5
     """
     return {**scripted, "sleep": seconds}
 

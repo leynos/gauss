@@ -756,6 +756,11 @@ Validation notes (2026-12-28 to 2026-12-29):
   names the path. Both helpers now document parameters, returns or raises, and
   examples; the timeout test matches `{formatter} a.md: timed out` and retains
   the call record. `make format-markdown-test` passed with 24 pytest tests.
+- Fifth repair (2026-12-30): local CodeRabbit review asked for NumPy doctest
+  examples instead of Markdown fences in the `delayed` and `validate_rules`
+  docstrings. Both now show `>>>` prompts with expected output;
+  `python -m doctest` over both modules exits 0, and
+  `make format-markdown-test` passed with 24 pytest tests.
 
 Runtime qualification (2026-12-29):
 
@@ -835,3 +840,6 @@ introduced.
   public docstrings on `delayed` and `validate_rules`, and for the in-place
   timeout test to assert the path-specific diagnostic and the recorded
   print-mode call; all three were addressed.
+- 2026-12-30 (fifth repair): local CodeRabbit review converted the two new
+  docstring examples to NumPy `>>>` doctest form with expected output; both
+  modules pass `python -m doctest`.

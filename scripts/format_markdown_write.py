@@ -87,10 +87,11 @@ def validate_rules(rules: cabc.Sequence[str]) -> None:
 
     Examples
     --------
-    ```python
-    validate_rules(["--wrap", "--renumber"])
-    validate_rules(["--in-place"])  # raises GuardError
-    ```
+    >>> validate_rules(["--wrap", "--renumber"])
+    >>> validate_rules(["--in-place"])
+    Traceback (most recent call last):
+    ...
+    format_markdown_write.GuardError: unsupported formatter rule '--in-place'; only formatting options may be forwarded
     """
     for rule in rules:
         if rule not in _FORMATTING_RULES:
