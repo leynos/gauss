@@ -50,7 +50,9 @@ run, so it cannot notice a script that is edited, missing, or that starts other
 commands. Review script changes as ordinary code.
 
 `make fmt` and `make check-fmt` also run `mdtablefix` through
-`scripts/format_markdown.py`. The wrapper asks
+`scripts/format_markdown.py`. Both targets invoke the `MARKDOWN_FORMATTER` Make
+variable, which passes `MDTABLEFIX` and one `--vendor` argument per path in
+`UPSTREAM_BDD_GUIDES`. The wrapper asks
 `mdtablefix --git --include-untracked --list-files` for the formatter's own
 selection, decodes the path escaping it uses, and drops the byte-for-byte
 vendored upstream migration guide, `docs/rstest-bdd-v0-6-0-migration-guide.md`.
@@ -65,12 +67,19 @@ after asking the governing Git directory, with repository-redirection variables
 removed, whether a merge, rebase, revert, or cherry-pick is paused. That check
 runs immediately before the atomic replacement and preserves the formatter's
 refusal of conflicted Markdown and its leave-alone rule for a target changed
-after it was read. Forwarded rules are limited to the formatter's formatting
-flags, and Git and formatter subprocesses have a deadline. The Unix Git
-directory probe keeps a trailing carriage return as part of the path, while
-Windows removes only the CRLF terminator. `make format-markdown-test` runs the
-wrapper's regression tests; `mdtablefix` 0.6.1 supports the selection and
+after it was read. A save made after the final guard check and before
+`os.replace` can still be overwritten; portable Python cannot close this
+check-to-swap window, so the wrapper repeats the check immediately before
+replacement and discards the temporary file when the target changed. Forwarded
+rules are limited to the formatter's formatting flags, and Git and formatter
+subprocesses have a deadline. The Unix Git directory probe keeps a trailing
+carriage return as part of the path, while Windows removes only the CRLF
+terminator. `make format-markdown-test` runs the wrapper's regression tests
+through the `format-markdown-format`, `format-markdown-lint`, and
+`format-markdown-pytest` targets; `mdtablefix` 0.6.1 supports the selection and
 escaping, and CI pins 0.6.1.
+[ADR 007](adrs/adr-0007-guard-markdown-formatting-through-repository-wrapper.md)
+records the wrapper decision.
 
 Run the required commit gates sequentially:
 

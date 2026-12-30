@@ -435,6 +435,23 @@ Delivery record:
   `/tmp/<target>-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`
   template; aggregate
   `/tmp/final-gates-formal2-issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.out`.
+- Second pre-merge repair (2026-12-30): CodeRabbit summary comment
+  8205821904 reported `Testing (Overall)` error and `Developer Documentation`
+  warning on `150ec8f`. The guard suite now parametrizes the paused-operation
+  refusal over all five `_IN_PROGRESS` entries, asserts that partial, suffix,
+  setext, and mid-line marker forms are rewritten during a pause, tests
+  `has_conflict_markers` directly for complete and incomplete sets,
+  parametrizes the redirection regression and direct `git_environment` removal
+  over all four `_REDIRECTING` variables, and pins literal-backslash decoding.
+  Removing each `_IN_PROGRESS` entry, each `_REDIRECTING` variable, a marker
+  form, the all-forms condition, or the line-start check makes the suite fail;
+  restored code passes 51 wrapper tests and `make interrogate` reports 100%
+  over 209 definitions. `docs/developers-guide.md` now states the residual
+  check-to-swap window, names `MARKDOWN_FORMATTER`, `MDTABLEFIX`,
+  `UPSTREAM_BDD_GUIDES`, `format-markdown-format`, `format-markdown-lint`, and
+  `format-markdown-pytest`, and links the new
+  [ADR 007](../adrs/adr-0007-guard-markdown-formatting-through-repository-wrapper.md)
+  recorded in `docs/contents.md`.
 - Review outcome and final acceptance state are recorded here as they occur.
 
 ## Context and orientation
@@ -1117,3 +1134,10 @@ introduced.
   source route. `f1bbe2d` registers it in both exact reviewed formatter source
   sets; targeted `build_standard_contract` tests pass 379/379 and the complete
   sequential gate set passes on `f1bbe2d`.
+
+- 2026-12-30 (second pre-merge repair): addressed the `Testing (Overall)` and
+  `Developer Documentation` rows from summary comment 8205821904. The paused-
+  operation, marker-form, and Git-redirection regressions are now complete and
+  mutation-verified, the developers' guide records the residual race and the
+  wrapper Make variables and targets, and ADR 007 records decision D4 in the
+  documentation index.

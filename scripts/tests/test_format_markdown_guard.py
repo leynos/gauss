@@ -43,13 +43,34 @@ def write_module_fixture() -> types.ModuleType:
     return load_module("format_markdown_write")
 
 
+@pytest.mark.parametrize(
+    "variable",
+    ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"],
+)
+def test_git_environment_drops_redirection_variable(
+    write_module: types.ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    variable: str,
+) -> None:
+    """Every repository-redirection variable is removed from Git probes."""
+    monkeypatch.setenv(variable, "/tmp/elsewhere/.git")
+    assert variable not in write_module.git_environment(), (
+        f"{variable} must not reach a Git subprocess"
+    )
+
+
+@pytest.mark.parametrize(
+    "variable",
+    ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"],
+)
 def test_git_redirection_variables_do_not_redirect_the_guard(
     module: types.ModuleType,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    variable: str,
 ) -> None:
-    """An ambient GIT_DIR must not send the guard to an idle repository."""
+    """An ambient Git redirection variable must not hide a paused worktree."""
     worktree = tmp_path / "worktree"
     idle = tmp_path / "idle"
     worktree.mkdir()
@@ -60,7 +81,7 @@ def test_git_redirection_variables_do_not_redirect_the_guard(
     target.write_text(conflicted(), encoding="utf-8")
     write_merge_head(worktree)
     monkeypatch.chdir(worktree)
-    monkeypatch.setenv("GIT_DIR", str(idle / ".git"))
+    monkeypatch.setenv(variable, str(idle / ".git"))
     executable, _record = formatter(
         tmp_path,
         {
@@ -267,3 +288,39 @@ def test_a_symlink_target_is_refused_for_in_place(
         "the refusal must name the symlink"
     )
     assert link.is_symlink(), "the link must remain a symbolic link"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> side\nB\n",
+        "top\n<<<<<<< ours\n=======\n>>>>>>> theirs\n",
+    ],
+)
+def test_has_conflict_markers_accepts_complete_marker_set(
+    write_module: types.ModuleType,
+    text: str,
+) -> None:
+    """All three marker forms at line starts identify a conflicted file."""
+    assert write_module.has_conflict_markers(text), (
+        "a complete conflict marker set must be detected"
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A\n<<<<<<< HEAD\n=======\nB\n",
+        "A\n<<<<<<< HEAD\n>>>>>>> side\nB\n",
+        "A\n=======\n>>>>>>> side\nB\n",
+        "A <<<<<<< HEAD\n=======\n>>>>>>> side\nB\n",
+    ],
+)
+def test_has_conflict_markers_rejects_partial_or_inline_markers(
+    write_module: types.ModuleType,
+    text: str,
+) -> None:
+    """Partial, mid-line, or suffix-only marker forms are not conflicts."""
+    assert not write_module.has_conflict_markers(text), (
+        "partial or inline marker forms must not be treated as conflicts"
+    )
