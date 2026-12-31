@@ -4,19 +4,11 @@ use std::collections::BTreeSet;
 
 use camino::Utf8PathBuf;
 
-use super::{
-    ACTION_REVISION,
-    Coverage,
-    Host,
-    Route,
-    Value,
-    WHITAKER_ACTION_PREFIX,
-    Workflow,
-    Workspace,
-    make_routes,
-    parser,
-    runner,
-};
+use super::{Coverage, Host, Route, Value, Workflow, Workspace, make_routes, parser, runner};
+
+/// Holds the reviewed action references this reader accepts.
+#[path = "ci_reachability_actions.rs"]
+mod actions;
 
 /// Groups trigger and execution-context checks for this workflow reader.
 #[path = "ci_reachability_workflows_context.rs"]
@@ -26,6 +18,7 @@ mod context;
 #[path = "ci_reachability_release_exemption.rs"]
 mod release_exemption;
 
+use actions::{at_full_sha, is_reviewed_non_suite_action};
 use context::{jobs, require_execution_context, require_trigger};
 
 /// Reads every YAML workflow through the capability root; a missing inventory is not evidence.
@@ -70,10 +63,10 @@ pub(super) fn read_inventory(workspace: &Workspace<'_>) -> Result<Vec<Workflow>,
 
 /// Recognizes only the reviewed remote reusable workflow that never checks out or executes PR code.
 fn approved_non_suite_call(reference: &str) -> bool {
-    reference
-        == format!(
-            "leynos/shared-actions/.github/workflows/dependabot-automerge.yml@{ACTION_REVISION}"
-        )
+    at_full_sha(
+        reference,
+        "leynos/shared-actions/.github/workflows/dependabot-automerge.yml",
+    )
 }
 
 /// Resolves a supported local reusable call to an exact inventory entry.
@@ -164,9 +157,10 @@ fn require_job_call(
 
 /// Classifies only exact reviewed action references; unknown actions cannot hide a test suite.
 fn action_route(reference: &str) -> Result<Route, String> {
-    if reference
-        == format!("leynos/shared-actions/.github/actions/generate-coverage@{ACTION_REVISION}")
-    {
+    if at_full_sha(
+        reference,
+        "leynos/shared-actions/.github/actions/generate-coverage",
+    ) {
         return Ok(Route::Suite);
     }
     if is_reviewed_non_suite_action(reference) {
@@ -174,41 +168,6 @@ fn action_route(reference: &str) -> Result<Route, String> {
     } else {
         Err(format!("unprovable action reference: {reference}"))
     }
-}
-
-/// Recognizes the exact shared, Whitaker, and third-party action pins under review.
-///
-/// Each pinned route is checked separately so one release cadence can advance
-/// without silently widening the set of accepted references.
-fn is_reviewed_non_suite_action(reference: &str) -> bool {
-    // The Whitaker installer advances on its own release cadence, so its reviewed
-    // revision is tracked separately from the Dependabot group's shared revision.
-    if reference
-        .strip_prefix(WHITAKER_ACTION_PREFIX)
-        .is_some_and(|revision| {
-            revision.len() == 40
-                && revision
-                    .bytes()
-                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-        })
-    {
-        return true;
-    }
-    let shared = [
-        "setup-rust",
-        "install-mdtablefix",
-        "upload-codescene-coverage",
-    ];
-    if shared.iter().any(|name| {
-        reference == format!("leynos/shared-actions/.github/actions/{name}@{ACTION_REVISION}")
-    }) {
-        return true;
-    }
-    [
-        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-        "DavidAnson/markdownlint-cli2-action@21c1be1b93ad9ed58fa840aacc3f279cde2a72ff",
-    ]
-    .contains(&reference)
 }
 
 /// Rejects soft or conditional execution where the installation or suite must bind its job.
@@ -223,8 +182,15 @@ fn require_binding(step: &Value, context: &str) -> Result<(), String> {
 
 /// Identifies the current `install-mold` input, without claiming the later complete-tool preflight.
 fn installs_mold(step: &Value) -> Result<bool, String> {
-    let expected = format!("leynos/shared-actions/.github/actions/setup-rust@{ACTION_REVISION}");
-    if step.optional_text("uses", "step uses")? != Some(expected.as_str()) {
+    if !step
+        .optional_text("uses", "step uses")?
+        .is_some_and(|reference| {
+            at_full_sha(
+                reference,
+                "leynos/shared-actions/.github/actions/setup-rust",
+            )
+        })
+    {
         return Ok(false);
     }
     let enabled = step

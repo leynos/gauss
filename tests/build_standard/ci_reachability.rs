@@ -30,12 +30,8 @@ mod runner;
 #[path = "ci_reachability_workflows.rs"]
 mod workflows;
 
-/// The currently adopted shared-action revision whose consumed sources were inspected.
+/// A sample revision used by the fixtures; the rules accept any full commit SHA.
 const ACTION_REVISION: &str = "6e99f225cb06684f9e6f89b63a7ca4a04095c067";
-
-/// The Whitaker installer action; its commit advances on its own release cadence, so any full
-/// commit SHA after the `@` is accepted rather than one restated value.
-const WHITAKER_ACTION_PREFIX: &str = "leynos/shared-actions/.github/actions/install-whitaker@";
 
 /// A strict YAML subset retaining every mapping entry before semantic inspection.
 #[derive(Clone, Debug, PartialEq, Eq)]

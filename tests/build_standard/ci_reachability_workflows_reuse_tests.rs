@@ -40,14 +40,10 @@ fn dependabot_exception_is_exact() {
     let baseline = fixture_inventory(&[("suite.yml", INSTALLED), ("bot.yml", source)])
         .expect("the reviewed non-suite call must coexist with the suite inventory");
     assert_eq!(baseline.suite_jobs, 1);
-    let mutant = replace_once(
-        source,
-        ACTION_REVISION,
-        "0000000000000000000000000000000000000000",
-    )
-    .expect("one actual adopted action pin must change");
+    let mutant = replace_once(source, ACTION_REVISION, "main")
+        .expect("one actual adopted action pin must change");
     let error = fixture_inventory(&[("suite.yml", INSTALLED), ("bot.yml", &mutant)])
-        .expect_err("an unreviewed reusable revision must not inherit the exception");
+        .expect_err("a mutable reusable revision must not inherit the exception");
     assert!(error.contains("unprovable reusable workflow"), "{error}");
 }
 
