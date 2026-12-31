@@ -57,10 +57,15 @@ make lint
 make test
 ```
 
-`make lint` performs three checks. Rustdoc builds the workspace documentation
-with `RUSTDOC_FLAGS` set to `--cfg docsrs -D warnings` by default. Clippy then
-checks the workspace with all targets and features, including integration
-tests, before Whitaker applies its Dylint rules to the same target set.
+`make lint` also runs `yamllint --strict` over every tracked YAML file and
+`actionlint` over the workflows; put yamllint 1.38.0, actionlint and ShellCheck
+on `PATH`.
+
+`make lint` performs three further checks. Rustdoc builds the workspace
+documentation with `RUSTDOC_FLAGS` set to `--cfg docsrs -D warnings` by
+default. Clippy then checks the workspace with all targets and features,
+including integration tests, before Whitaker applies its Dylint rules to the
+same target set.
 
 The workspace denies undocumented public APIs, unsafe code, direct environment
 access, panic-prone operations, lossy numerical conversions, debug output, and

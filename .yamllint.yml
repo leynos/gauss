@@ -1,0 +1,8 @@
+---
+extends: .yamllint-estate.yml
+# Two parser fixtures whose exact text is the test input, and Serena's generated
+# project file.
+ignore: |
+  /.serena/project.yml
+  /tests/build_standard/fixtures/ci_reachability/matrix-list-expression.yml
+  /tests/build_standard/fixtures/ci_reachability/quoted-hash.yml

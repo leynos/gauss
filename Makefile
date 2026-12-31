@@ -1,4 +1,4 @@
-.PHONY: help all clean test test-warmup test-ci test-quick build release lint lint-clippy \
+.PHONY: help all clean test test-warmup test-ci test-quick build release lint lint-clippy yamllint actionlint \
 	lint-whitaker fmt \
 	check-fmt check-integration-test-inventory integration-test-inventory-test \
 	integration-test-inventory-format integration-test-inventory-lint \
@@ -132,7 +132,7 @@ target/%/$(TARGET): ## Build binary in debug or release mode
 LINT_CLIPPY_COMMANDS = RUSTDOCFLAGS="$(RUSTDOC_FLAGS)" RUSTFLAGS="$${RUSTFLAGS:+$$RUSTFLAGS }$(STANDARD_RUSTFLAGS)" $(CARGO) doc --workspace --no-deps && RUSTFLAGS="$${RUSTFLAGS:+$$RUSTFLAGS }$(STANDARD_RUSTFLAGS)" $(CARGO) clippy $(CLIPPY_FLAGS)
 LINT_WHITAKER_COMMANDS = RUSTFLAGS="$${RUSTFLAGS:+$$RUSTFLAGS }$(RUST_FLAGS) $(STANDARD_RUSTFLAGS)" $(WHITAKER) --all -- $(WHITAKER_PACKAGES)
 
-lint: ## Run Clippy and Whitaker with warnings denied
+lint: yamllint actionlint ## Run Clippy and Whitaker with warnings denied
 	$(LINT_CLIPPY_COMMANDS) && $(LINT_WHITAKER_COMMANDS)
 
 # Interrogate scans each target recursively, subject to its default exclusions.
@@ -241,3 +241,15 @@ nixie: ## Validate Mermaid diagrams
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?##' $(MAKEFILE_LIST) | \
 	awk 'BEGIN {FS=":"; printf "Available targets:\n"} {printf "  %-20s %s\n", $$1, $$2}'
+
+YAMLLINT ?= yamllint
+ACTIONLINT ?= actionlint
+
+# yamllint reads `.yamllint.yml`, which extends `.yamllint-estate.yml`, and
+# resolves that path against the working directory, so it runs from the root.
+yamllint: ## Lint every tracked YAML file strictly
+	git ls-files --cached -- '*.yml' '*.yaml' >/dev/null
+	git ls-files -z '*.yml' '*.yaml' | xargs -0 -r $(YAMLLINT) --strict --
+
+actionlint: ## Lint the GitHub Actions workflows, including their shell scripts
+	$(ACTIONLINT)
