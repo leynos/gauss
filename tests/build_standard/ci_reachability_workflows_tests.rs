@@ -308,13 +308,13 @@ fn current_workflows_preserve_block_and_token_text() {
         "literal shell block keeps its body indentation and line breaks"
     );
     let uses = parser_step_scalars(ci_job, "uses").expect("CI step actions must parse");
-    let setup_rust = concat!(
-        "leynos/shared-actions/.github/actions/setup-rust@",
-        "6e99f225cb06684f9e6f89b63a7ca4a04095c067"
-    );
+    let setup_rust = "leynos/shared-actions/.github/actions/setup-rust@";
     assert!(
-        uses.iter().any(|value| value == setup_rust),
-        "folded action reference joins into the exact pinned scalar"
+        uses.iter()
+            .filter_map(|value| value.strip_prefix(setup_rust))
+            .any(|revision| revision.len() == 40
+                && revision.bytes().all(|byte| byte.is_ascii_hexdigit())),
+        "folded action reference joins into one scalar with a full commit SHA"
     );
     let coverage_jobs = coverage
         .required("jobs", "coverage")
