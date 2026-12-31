@@ -1,0 +1,10 @@
+---
+source: src/ui/phase0_shell/status_snapshots.rs
+expression: "text.join(\"\\n\")"
+---
+Opened: drawings/City plan.svg
+Saved: drafts/Station.svg
+Open failed: Invalid SVG path
+Save failed: Permission denied
+Shell error: Clipboard unavailable
+History error: Undo target missing

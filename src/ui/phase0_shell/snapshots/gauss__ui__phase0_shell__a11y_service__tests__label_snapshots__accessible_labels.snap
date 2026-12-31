@@ -1,0 +1,16 @@
+---
+source: src/ui/phase0_shell/a11y_service/tests/label_snapshots.rs
+expression: "labels.join(\"\\n\")"
+---
+Window: Gauss
+Button: Minimize window
+Button: Maximize window
+Button: Close window
+Button: Toggle fullscreen
+Button: Window menu
+TitleBar: Window title bar
+Canvas: Drawing canvas
+List: Shapes
+Status: Mode: Draw (Line)
+ListItem: Station roof
+ListItem: Shape 2

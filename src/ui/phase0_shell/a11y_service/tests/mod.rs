@@ -20,6 +20,7 @@ use crate::{model::ShapeId, ui::phase0_shell::accessibility};
 // i18n-specific tests are in the i18n_tests submodule
 #[cfg(test)]
 mod i18n_tests;
+mod label_snapshots;
 
 fn shape_id(raw: u64) -> ShapeId { ShapeId::from_accesskit_node_id(raw) }
 

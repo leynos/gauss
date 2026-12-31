@@ -720,6 +720,18 @@ the widget boundary alongside its control identifier. Keep observation out of
 catalogue lookup so resolving an unrelated message cannot satisfy a test. The
 observer exists only in unit tests and resets when the build ends.
 
+### Reviewing shell text snapshots
+
+The shell tests use the development dependency `insta` to capture mode and file
+status lines and accessible labels in `src/ui/phase0_shell/snapshots/`. The
+accessibility snapshot follows node identifier order and omits the identifiers
+themselves. The file fixtures use fixed relative paths.
+
+Run `cargo test -p gauss --lib --all-features shell_snapshot_` for these cases.
+Inspect each changed line with `cargo insta review` from the optional
+`cargo-insta` tool. Accept only intended changes to the displayed text, then
+rerun the tests and include the reviewed snapshots with the change.
+
 ## The build standard
 
 Development, test, lint, and typecheck builds use the `mold` linker on Linux;
