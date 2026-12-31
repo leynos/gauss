@@ -13,6 +13,8 @@ mod canvas_view;
 mod chrome;
 mod chrome_palette;
 mod chrome_panels;
+#[cfg(test)]
+mod control_text;
 pub(crate) mod draw;
 mod file_dialogs;
 mod i18n_helpers;

@@ -130,3 +130,85 @@ fn lookup_template_prefers_catalogue_then_falls_back(cx: &mut TestAppContext) {
         "expected the template lookup to use its caller fallback"
     );
 }
+
+/// Building the complete chrome must route each translation to its own control.
+#[gpui::test]
+fn chrome_uses_injected_control_text(cx: &mut TestAppContext) {
+    use crate::ui::phase0_shell::control_text::capture;
+
+    let controls = [
+        ("recent", "chrome.titlebar.recent", "Injected recent"),
+        ("title", "doc.untitled", "Injected title"),
+        ("zoom-in", "status.zoom_in", "Injected closer"),
+        ("zoom-out", "status.zoom_out", "Injected farther"),
+        ("zoom-area", "status.zoom_area", "Injected area"),
+        ("snap-to-grid", "status.snap_grid", "Injected grid"),
+        ("tool-select", "tool.tooltip.select", "Injected select"),
+        ("tool-draw-line", "tool.tooltip.draw_path", "Injected path"),
+        (
+            "tool-draw-curve",
+            "tool.tooltip.draw_curve",
+            "Injected curve",
+        ),
+        (
+            "tool-draw-square",
+            "tool.tooltip.draw_rectangle",
+            "Injected rectangle",
+        ),
+        (
+            "tool-draw-circle",
+            "tool.tooltip.draw_circle",
+            "Injected circle",
+        ),
+        ("stroke", "style.stroke", "Injected stroke"),
+        ("fill", "style.fill", "Injected fill"),
+    ];
+    let entries = controls.map(|(_, key, value)| (key, value));
+    let (view, visual_cx) = shell_with_entries(cx, &entries);
+    visual_cx.update(|window, app| {
+        view.update(app, |shell, context| {
+            shell.ensure_style_pickers(window, context);
+            let labels = capture(|| {
+                let _chrome = shell.chrome_view(false, context);
+            });
+            for (id, key, expected) in controls {
+                assert_eq!(
+                    labels.get(id).map(String::as_str),
+                    Some(expected),
+                    "control {id} should display the injected translation of {key}"
+                );
+            }
+        });
+    });
+}
+
+/// The initial row must show loading text before colour picker creation.
+#[gpui::test]
+fn style_row_uses_injected_placeholders(cx: &mut TestAppContext) {
+    use crate::ui::phase0_shell::control_text::capture;
+
+    let entries = [
+        ("style.stroke_loading", "Preparing outline"),
+        ("style.fill_loading", "Preparing interior"),
+    ];
+    let (view, visual_cx) = shell_with_entries(cx, &entries);
+    visual_cx.update(|_window, app| {
+        view.update(app, |shell, _context| {
+            shell.stroke_picker = None;
+            shell.fill_picker = None;
+            let labels = capture(|| {
+                let _row = shell.style_picker_row();
+            });
+            assert_eq!(
+                labels.get("stroke").map(String::as_str),
+                Some("Preparing outline"),
+                "the missing stroke picker should display its loading message"
+            );
+            assert_eq!(
+                labels.get("fill").map(String::as_str),
+                Some("Preparing interior"),
+                "the missing fill picker should display its loading message"
+            );
+        });
+    });
+}
