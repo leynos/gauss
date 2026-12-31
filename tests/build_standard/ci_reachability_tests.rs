@@ -135,7 +135,7 @@ fn repository_suite_jobs_install_pinned_mold_before_execution() -> Result<(), St
 )]
 #[case::wrong_installer_pin(
     "setup-rust@6e99f225cb06684f9e6f89b63a7ca4a04095c067",
-    "setup-rust@0000000000000000000000000000000000000000",
+    "setup-rust@main",
     "unprovable action reference"
 )]
 #[case::conditional_suite(
