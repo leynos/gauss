@@ -4,18 +4,11 @@ use std::collections::BTreeSet;
 
 use camino::Utf8PathBuf;
 
-use super::{
-    Coverage,
-    Host,
-    Route,
-    Value,
-    WHITAKER_ACTION_PREFIX,
-    Workflow,
-    Workspace,
-    make_routes,
-    parser,
-    runner,
-};
+use super::{Coverage, Host, Route, Value, Workflow, Workspace, make_routes, parser, runner};
+
+/// Holds the reviewed action references this reader accepts.
+#[path = "ci_reachability_actions.rs"]
+mod actions;
 
 /// Groups trigger and execution-context checks for this workflow reader.
 #[path = "ci_reachability_workflows_context.rs"]
@@ -25,6 +18,7 @@ mod context;
 #[path = "ci_reachability_release_exemption.rs"]
 mod release_exemption;
 
+use actions::{at_full_sha, is_reviewed_non_suite_action};
 use context::{jobs, require_execution_context, require_trigger};
 
 /// Reads every YAML workflow through the capability root; a missing inventory is not evidence.
@@ -73,19 +67,6 @@ fn approved_non_suite_call(reference: &str) -> bool {
         reference,
         "leynos/shared-actions/.github/workflows/dependabot-automerge.yml",
     )
-}
-
-/// Whether `reference` names `action` at a full 40-digit commit SHA.
-fn at_full_sha(reference: &str, action: &str) -> bool {
-    reference
-        .strip_prefix(action)
-        .and_then(|rest| rest.strip_prefix('@'))
-        .is_some_and(|revision| {
-            revision.len() == 40
-                && revision
-                    .bytes()
-                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-        })
 }
 
 /// Resolves a supported local reusable call to an exact inventory entry.
@@ -187,30 +168,6 @@ fn action_route(reference: &str) -> Result<Route, String> {
     } else {
         Err(format!("unprovable action reference: {reference}"))
     }
-}
-
-/// Recognizes the reviewed shared, Whitaker, and third-party actions, each at a full commit SHA.
-fn is_reviewed_non_suite_action(reference: &str) -> bool {
-    if reference
-        .strip_prefix(WHITAKER_ACTION_PREFIX)
-        .is_some_and(|revision| {
-            revision.len() == 40
-                && revision
-                    .bytes()
-                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-        })
-    {
-        return true;
-    }
-    [
-        "leynos/shared-actions/.github/actions/setup-rust",
-        "leynos/shared-actions/.github/actions/install-mdtablefix",
-        "leynos/shared-actions/.github/actions/upload-codescene-coverage",
-        "actions/checkout",
-        "DavidAnson/markdownlint-cli2-action",
-    ]
-    .iter()
-    .any(|action| at_full_sha(reference, action))
 }
 
 /// Rejects soft or conditional execution where the installation or suite must bind its job.

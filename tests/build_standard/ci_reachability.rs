@@ -33,9 +33,6 @@ mod workflows;
 /// A sample revision used by the fixtures; the rules accept any full commit SHA.
 const ACTION_REVISION: &str = "6e99f225cb06684f9e6f89b63a7ca4a04095c067";
 
-/// The Whitaker installer action.
-const WHITAKER_ACTION_PREFIX: &str = "leynos/shared-actions/.github/actions/install-whitaker@";
-
 /// A strict YAML subset retaining every mapping entry before semantic inspection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Value {
