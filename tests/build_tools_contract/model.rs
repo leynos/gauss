@@ -5,6 +5,8 @@
 
 use std::process::ExitStatus;
 
+use super::install_oracles::NIGHTLY;
+
 /// Production entrypoint exercised by a controlled request.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Entry {
@@ -319,7 +321,7 @@ impl Default for RustupFixture {
             list_output: [
                 "1.99.1\n".to_owned(),
                 "1.92.0\n".to_owned(),
-                "nightly-2026-08-07\n".to_owned(),
+                format!("{NIGHTLY}\n"),
             ],
             component_status: [0, 0, 0],
             component_output: [

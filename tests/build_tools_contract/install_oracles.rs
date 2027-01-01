@@ -40,7 +40,8 @@ pub(super) const STABLE: &str = "1.92.0";
 /// This is deliberately independent of [`DECLARED`] and [`STABLE`]: the
 /// formatter pin is a dated nightly channel installed beside the build
 /// toolchain, not a replacement for it.
-pub(super) const NIGHTLY: &str = "nightly-2026-08-07";
+pub(super) const NIGHTLY: &str =
+    include_str!("../../tools/rustfmt-nightly/VERSION").trim_ascii();
 
 /// Harmless archive payload written by the direct fake-curl probe.
 pub(super) const INERT_ARCHIVE: &[u8] = b"inert archive fixture\n";

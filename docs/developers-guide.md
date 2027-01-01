@@ -20,20 +20,19 @@ not satisfy the first commit gate. Verify the result with
 `rust-toolchain.toml` remains the stable build toolchain: compilation, Clippy,
 and Language Server Protocol (LSP) analysis all use that release. Formatting is
 the deliberate exception. `.rustfmt.toml` requires the formatter pinned by
-`tools/rustfmt-nightly/VERSION`, so `make fmt` and `make check-fmt` select
-`+nightly-2026-08-07` through the fixed `RUSTFMT_TOOLCHAIN` Make variable.
+`tools/rustfmt-nightly/VERSION`, so `make fmt` and `make check-fmt` select the
+nightly named there through the fixed `RUSTFMT_TOOLCHAIN` Make variable.
 Install the formatter on its own with:
 
 ```sh
-rustup toolchain install nightly-2026-08-07 --profile minimal --component rustfmt
+rustup toolchain install "$(cat tools/rustfmt-nightly/VERSION)" \
+  --profile minimal --component rustfmt
 ```
 
 The formatter nightly is a named exception to the toolchain-pin policy
 (DF12-102), which asks that CI hardcode no dated nightly beyond the one in
-`rust-toolchain.toml`. Three sites state it: `tools/rustfmt-nightly/VERSION`
-(the source the provisioning scripts read), the `RUSTFMT_TOOLCHAIN` Make
-variable, and the CI formatter-install step in `.github/workflows/ci.yml`.
-Change all three together.
+`rust-toolchain.toml`. One file states it, `tools/rustfmt-nightly/VERSION`: the
+`Makefile`, CI, the provisioning scripts and their tests read it from there.
 
 Run the required commit gates sequentially:
 
