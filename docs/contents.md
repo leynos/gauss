@@ -39,6 +39,8 @@ This index groups Gauss documentation by its purpose and audience.
   — Find the namespace policy for Gauss SVG metadata.
 - [ADR 006: Rust build standard](adrs/adr-0006-rust-build-standard.md)
   — Review the development build and linker policy.
+- [ADR 007: Guard Markdown formatting](adrs/adr-0007-guard-markdown-formatting-through-repository-wrapper.md)
+  — Review the wrapper that preserves the formatter's guard.
 
 ## Guides and reference
 
@@ -143,6 +145,8 @@ This index groups Gauss documentation by its purpose and audience.
 
 ### Test framework adoption and test organization
 
+- [rstest-bdd v0.6.1 adoption](execplans/issue-398-adopt-rstest-bdd-v0-6-1-and-qualify-the-gpui-harness.md)
+  — Qualify the workspace against rstest-bdd v0.6.1 and the GPUI harness.
 - [rstest-bdd v0.6.0 adoption](execplans/adopt-rstest-bdd-v0-6-0.md) — Plan
   the workspace migration to rstest-bdd v0.6.0.
 - [rstest-bdd beta adoption](execplans/adopt-rstest-bdd-v0-6-0-beta3.md) —

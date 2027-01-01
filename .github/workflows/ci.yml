@@ -33,8 +33,8 @@ jobs:
           sudo apt-get install -y clang libxcb1-dev libxkbcommon-dev \
             libxkbcommon-x11-dev
       - name: Install mdtablefix
-        # `make check-fmt` runs `mdtablefix --check --git`; 0.6.0 is the
-        # first release with `--check` and `--git`.
+        # Check-fmt runs mdtablefix directly; 0.6.0 introduced --check and
+        # --git, and this repository pins 0.6.1.
         uses: leynos/shared-actions/.github/actions/install-mdtablefix@6e99f225cb06684f9e6f89b63a7ca4a04095c067
         with:
           version: "0.6.1"

@@ -59,7 +59,7 @@ fn make_lines(source: &str) -> Result<Vec<String>, String> {
     }
 }
 
-/// Rejects every execution-capable Make function except the two inspected lookups.
+/// Rejects every execution-capable Make function except the three inspected lookups.
 fn validate_execution_functions(lines: &[String]) -> Result<(), String> {
     let allowed = [
         "BUILD_HOST_OS := $(shell uname -s)",

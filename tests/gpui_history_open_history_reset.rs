@@ -132,7 +132,7 @@ fn open_document(
 
 #[then("the document history is empty")]
 fn history_empty(
-    #[from(rstest_bdd_harness_context)] cx: &mut TestAppContext,
+    #[from(rstest_bdd_harness_context)] cx: &TestAppContext,
 ) -> Result<(), TestSupportError> {
     let shell = shell()?;
     let actual = cx.read(|app| shell.entity().read(app).document_history_len_for_tests());

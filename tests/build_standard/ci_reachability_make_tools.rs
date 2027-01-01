@@ -33,7 +33,7 @@ pub(super) fn classify_words(words: &[String], controlled: bool) -> Result<Route
         .ok_or_else(|| "empty shell command".to_owned())?;
     match canonical_program(program, controlled) {
         "cargo" => classify_cargo(arguments),
-        "uv" => classify_uv(arguments),
+        "uv" => classify_uv(arguments, controlled),
         "whitaker" => exact_non_suite(
             arguments,
             &[

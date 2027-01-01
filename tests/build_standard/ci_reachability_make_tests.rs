@@ -33,7 +33,7 @@ const OUTPUT_REDIRECT: &str =
 /// An unreviewed input redirection that can alter the executed route.
 const INPUT_REDIRECT: &str =
     include_str!("fixtures/ci_reachability/make_unreviewed_redirect/Makefile");
-/// A parse-time shell function outside either canonical lookup assignment.
+/// A parse-time shell function outside the three canonical lookup assignments.
 const INLINE_EXECUTION: &str =
     include_str!("fixtures/ci_reachability/make_inline_execution/Makefile");
 /// The exact supported Nextest availability branch and Cargo fallback.

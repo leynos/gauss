@@ -4,7 +4,8 @@
 	integration-test-inventory-format integration-test-inventory-lint \
 	integration-test-inventory-pytest \
 	markdownlint nixie typecheck spelling workflow-contracts spelling-exceptions-test \
-	release-publish-intent-test
+	release-publish-intent-test format-markdown-test format-markdown-format \
+	format-markdown-lint format-markdown-pytest
 
 
 TARGET ?= libgauss.rlib
@@ -26,14 +27,20 @@ CARGO_FLAGS ?= --workspace --all-targets --all-features
 CLIPPY_FLAGS ?= $(CARGO_FLAGS) -- $(RUST_FLAGS)
 TEST_FLAGS ?= $(CARGO_FLAGS)
 MDLINT ?= $(shell command -v markdownlint-cli2 2>/dev/null || printf '%s' "$$HOME/.bun/bin/markdownlint-cli2")
-# `make fmt` and `make check-fmt` call mdtablefix directly. `--git` selects the
-# Markdown files Git tracks and `--include-untracked` adds the untracked files
-# Git does not ignore, so a new document is formatted before it is staged.
-# Both modes need mdtablefix 0.6.0 or later; CI pins the version at the
-# install-mdtablefix step.
+# `make fmt` and `make check-fmt` run `scripts/format_markdown.py`, which asks
+# mdtablefix for its own `--git --include-untracked --list-files` selection and
+# drops the byte-for-byte imported upstream migration guide before formatting
+# what remains. The wrapper keeps the formatter's case-insensitive extension
+# rule, symlink and outside-tree refusal, hard-link deduplication, and
+# paused-operation conflict guard; `mdtablefix` 0.6.1 supports the selection
+# and its escaping. The users' guide matches the formatter and is not
+# excluded. CI pins 0.6.1 at the install-mdtablefix step.
 MDTABLEFIX ?= mdtablefix
-MDTABLEFIX_SELECT = --git --include-untracked
+UPSTREAM_BDD_GUIDES := docs/rstest-bdd-v0-6-0-migration-guide.md
 MDTABLEFIX_RULES = --wrap --renumber --breaks --ellipsis --fences
+MARKDOWN_FORMATTER = $(UV_ENV) $(UV) run scripts/format_markdown.py \
+	--formatter $(MDTABLEFIX) \
+	$(foreach guide,$(UPSTREAM_BDD_GUIDES),--vendor $(guide))
 WHITAKER ?= $(or $(wildcard $(HOME)/.local/bin/whitaker),whitaker)
 # Every workspace package is audited; callers may narrow the scope without
 # editing the recipe.
@@ -69,6 +76,22 @@ RELEASE_PUBLISH_INTENT_FILES = \
 	scripts/tests/test_release_publish_intent.py
 RELEASE_PUBLISH_INTENT_TESTS = \
 	$(filter scripts/tests/%, $(RELEASE_PUBLISH_INTENT_FILES))
+
+# The Markdown formatter wrapper preserves mdtablefix's Git selection and
+# paused-operation conflict guard while excluding the vendored upstream guide.
+FORMAT_MARKDOWN_FILES = \
+	scripts/format_markdown.py \
+	scripts/format_markdown_markers.py \
+	scripts/format_markdown_test_support.py \
+	scripts/format_markdown_write.py \
+	scripts/tests/test_format_markdown.py \
+	scripts/tests/test_format_markdown_guard.py \
+	scripts/tests/test_format_markdown_markers.py \
+	scripts/tests/test_format_markdown_pause.py \
+	scripts/tests/test_format_markdown_write.py \
+	scripts/tests/test_format_markdown_write_post_temp.py
+FORMAT_MARKDOWN_TESTS = \
+	$(filter scripts/tests/%, $(FORMAT_MARKDOWN_FILES))
 
 # The development build standard (concordat rule `rust-build-defaults`):
 # the mold linker on Linux. The pin is stable, so the nightly-only parallel
@@ -106,7 +129,7 @@ test-warmup: ## Fill the nested Cargo target directory the trybuild tests build 
 	$(CARGO) fetch --locked
 	RUSTFLAGS="$${RUSTFLAGS:+$$RUSTFLAGS }$(RUST_FLAGS) $(STANDARD_RUSTFLAGS)" $(CARGO) test --workspace --all-features --no-fail-fast $(NESTED_WARM_TESTS) $(BUILD_JOBS)
 
-test: spelling-exceptions-test release-publish-intent-test test-warmup ## Run tests (nextest if available, otherwise cargo test)
+test: spelling-exceptions-test release-publish-intent-test format-markdown-test test-warmup ## Run tests (nextest if available, otherwise cargo test)
 	@if RUSTFLAGS="$${RUSTFLAGS:+$$RUSTFLAGS }$(STANDARD_RUSTFLAGS)" $(CARGO) nextest --version >/dev/null 2>&1; then \
 		RUSTFLAGS="$${RUSTFLAGS:+$$RUSTFLAGS }$(RUST_FLAGS) $(STANDARD_RUSTFLAGS)" $(CARGO) nextest run --profile default $(TEST_FLAGS) $(NEXTEST_FLAGS) $(BUILD_JOBS); \
 	else \
@@ -169,12 +192,12 @@ RUSTFMT_TOOLCHAIN := nightly-2026-08-07
 
 fmt: ## Format Rust and Markdown sources
 	$(CARGO) +$(RUSTFMT_TOOLCHAIN) fmt --all
-	$(MDTABLEFIX) --in-place $(MDTABLEFIX_SELECT) $(MDTABLEFIX_RULES)
+	$(MARKDOWN_FORMATTER) --mode in-place -- $(MDTABLEFIX_RULES)
 	$(MDLINT) --fix "**/*.md"
 
 check-fmt: ## Verify formatting
 	$(CARGO) +$(RUSTFMT_TOOLCHAIN) fmt --all -- --check
-	$(MDTABLEFIX) --check $(MDTABLEFIX_SELECT) $(MDTABLEFIX_RULES)
+	$(MARKDOWN_FORMATTER) --mode check -- $(MDTABLEFIX_RULES)
 
 markdownlint: spelling check-integration-test-inventory ## Lint Markdown files and enforce repository spelling
 	$(MDLINT) '**/*.md'
@@ -228,6 +251,22 @@ release-publish-intent-format: ## Check publish-intent resolver formatting
 release-publish-intent-lint: ## Lint the publish-intent resolver
 	@$(UV_ENV) $(UV) tool run ruff@$(RUFF_VERSION) check --isolated \
 		--target-version py313 $(RELEASE_PUBLISH_INTENT_FILES)
+
+.PHONY: format-markdown-test format-markdown-format format-markdown-lint \
+	format-markdown-pytest
+format-markdown-test: format-markdown-format format-markdown-lint format-markdown-pytest ## Test the Markdown formatter wrapper
+format-markdown-format: ## Check Markdown formatter wrapper formatting
+	@$(UV_ENV) $(UV) tool run ruff@$(RUFF_VERSION) format --isolated \
+		--target-version py313 --check $(FORMAT_MARKDOWN_FILES)
+format-markdown-lint: ## Lint the Markdown formatter wrapper
+	@$(UV_ENV) $(UV) tool run ruff@$(RUFF_VERSION) check --isolated \
+		--target-version py313 $(FORMAT_MARKDOWN_FILES)
+format-markdown-pytest: ## Test the Markdown formatter wrapper
+	@PYTHONPATH=scripts HYPOTHESIS_STORAGE_DIRECTORY=/tmp/gauss-hypothesis \
+		$(UV_ENV) $(UV) run --no-project --python 3.13 \
+		--with pytest==9.0.2 --with hypothesis==6.151.9 \
+		python -m pytest $(FORMAT_MARKDOWN_TESTS) \
+		-c /dev/null --rootdir=. -p no:cacheprovider
 
 spelling: ## Enforce en-GB-oxendict spelling
 	$(TYPOS_CONFIG_BUILDER) gate --repository .

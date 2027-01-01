@@ -96,7 +96,7 @@ pub(crate) fn prepare_svg(
 
 #[then("no file path prompt is visible")]
 fn no_file_path_prompt(
-    #[from(rstest_bdd_harness_context)] cx: &mut TestAppContext,
+    #[from(rstest_bdd_harness_context)] cx: &TestAppContext,
 ) -> Result<(), TestSupportError> {
     assert_no_path_prompt(cx, "expected no file path prompt before Open")
 }

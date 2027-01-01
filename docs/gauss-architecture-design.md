@@ -1933,7 +1933,16 @@ declare a provable literal runner and rejects any step that reaches a test
 suite, so a release workflow that starts testing fails the contract. A new or
 renamed workflow inherits nothing and is inspected in full.
 
-### 21.1 Build job flow
+### 21.1 Development Markdown formatting
+
+Developer Markdown is formatted with `mdtablefix`, selected and written through
+a repository wrapper so the byte-for-byte imported upstream migration guide
+stays unchanged while the formatter's paused-operation conflict guard is
+preserved.
+[ADR 007](adrs/adr-0007-guard-markdown-formatting-through-repository-wrapper.md)
+records the wrapper decision and its residual check-to-swap window.
+
+### 21.2 Build job flow
 
 For screen readers: the following flowchart follows one call of the
 build-and-package workflow, which selects a single platform job from
@@ -2019,7 +2028,7 @@ output directory, and this repository has neither a `build.rs` nor a
 so the action's own discovery would fail the build looking for a page that
 never exists.
 
-### 21.2 Trigger-to-release sequence
+### 21.3 Trigger-to-release sequence
 
 Accessibility caption: this sequence shows both ways the pipeline starts — a
 tag push or a `workflow_call` into the release workflow, and a pull-request dry
@@ -2091,7 +2100,7 @@ sequenceDiagram
   end
 ```
 
-*Figure 21.2: Trigger-to-release sequence across the release workflow, the
+*Figure 21.3: Trigger-to-release sequence across the release workflow, the
 build-and-package workflow, and the shared actions they call. The three
 platform builds share no ordering; the release job waits on all of them and
 then attaches every artefact whose name matches `<repo_name>-*`.*
