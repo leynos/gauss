@@ -237,7 +237,7 @@ fn checksum_rows_fail_before_curl(#[case] case: ChecksumCase) -> Result<(), Stri
 #[case::nightly_rustup(
     Failure::NightlyInstall,
     11,
-    "failed to install formatter toolchain nightly-2026-08-07 with rustfmt",
+    "failed to install formatter toolchain {nightly} with rustfmt",
     true
 )]
 fn install_stage_failure_stops_and_cleans(
@@ -265,7 +265,7 @@ fn install_stage_failure_stops_and_cleans(
         let mut expected = oracle::expected(
             1,
             calls,
-            Some(diagnostic.to_owned()),
+            Some(diagnostic.replace("{nightly}", oracle::NIGHTLY)),
             oracle::prefix_state(prefix_exists, has_payload),
         );
         expected.sha_stdin = sha;

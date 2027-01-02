@@ -214,13 +214,13 @@ project:
   - `make check-fmt` executes:
 
     ```sh
-    cargo +nightly-2026-08-07 fmt --all -- --check
+    cargo +"$(cat tools/rustfmt-nightly/VERSION)" fmt --all -- --check
     ```
 
     validating Rust formatting across the workspace without modifying files,
     and then runs `mdtablefix --check` over the tracked and untracked Markdown
-    files. The nightly formatter is pinned by `RUSTFMT_TOOLCHAIN` in the
-    Makefile because `.rustfmt.toml` uses unstable options.
+    files. The nightly formatter is pinned in `tools/rustfmt-nightly/VERSION`
+    because `.rustfmt.toml` uses unstable options.
   - `make lint` executes:
 
     ```sh
@@ -253,7 +253,8 @@ project:
     when `cargo-nextest` is not installed. The all-feature doctests then run
     separately with `RUSTDOC_FLAGS`. The recipe composes `RUSTFLAGS` from any
     inherited value, `-D warnings`, and the Linux `mold` linker flag. Use `make
-    fmt` (which runs `cargo +nightly-2026-08-07 fmt --all`, then `mdtablefix`
+    fmt` (which runs
+    `cargo +"$(cat tools/rustfmt-nightly/VERSION)" fmt --all`, then `mdtablefix`
     and `markdownlint-cli2 --fix` on the Markdown files) to apply formatting
     fixes reported by the formatter check.
 - The authoritative lint tables, thresholds and suppression policy are

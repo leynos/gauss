@@ -48,11 +48,9 @@ name: Build and Package
         default: ''
         type: string
 
-# There is no `runner` input. The build standard's reachability contract proves
-# which operating system each job runs on, and it accepts only a literal label
-# or an exact `${{ matrix.<field> }}`. A runner supplied through
-# `workflow_call` cannot be proven, so each platform is its own job with a
-# literal label, and a job-level `if` selects it from `inputs.platform`. The
+# There is no `runner` input. Each platform is its own job with a literal label
+# or an exact `${{ matrix.<field> }}`, so the file shows which operating system
+# it runs on, and a job-level `if` selects it from `inputs.platform`. The
 # macOS job keeps one matrix row per architecture because the two need
 # different hosts: `macos-15` is Apple silicon and `macos-15-intel` is the only
 # image that builds x86_64 natively.

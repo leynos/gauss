@@ -73,3 +73,9 @@ Nextest-only options.
 - **2026-11-11:** The published serial remains `006`; its canonical filename
   is `docs/adrs/adr-0006-rust-build-standard.md`. The accepted decision is
   unchanged.
+- **2027-01-01:** The tests under `tests/build_standard/` are removed, because
+  they asserted the text of the Makefile, the workflows and the Cargo
+  configuration. Where this record says a contract test holds the flags, read
+  that Concordat's `rust-build-defaults` and `ci-gate-integrity` rules audit
+  parts of the standard. Nothing in this repository now fails when a recipe or
+  workflow step drops a flag.

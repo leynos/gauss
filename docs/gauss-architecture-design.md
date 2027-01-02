@@ -1920,18 +1920,9 @@ pinned `df81280`, main then moved the whole estate to `81374b6`, and the branch
 adopted main's pin rather than holding a stale revision: `df81280` is an
 ancestor of `81374b6`, and every action these workflows call exists at the
 newer pin with the inputs they pass. The release workflows are outside the
-build standard's suite-provisioning rules: a release stays on the platform
-linker by design ([ADR 0006](adrs/adr-0006-rust-build-standard.md)), and its
-build steps assign `RUSTFLAGS` themselves. Two contracts bound them. The CI
-half of the standard in `tests/build_standard/ci_steps.rs` enumerates only
-`ci.yml` and `coverage-main.yml`, so it never reads a release workflow. The
-reachability contract in `tests/build_standard/ci_reachability_workflows.rs`
-does sweep every file in `.github/workflows`, so it grants the three release
-and packaging workflows an exemption keyed to their exact paths. The exemption
-is not a blanket skip: `exempt_release_workflow` still requires every job to
-declare a provable literal runner and rejects any step that reaches a test
-suite, so a release workflow that starts testing fails the contract. A new or
-renamed workflow inherits nothing and is inspected in full.
+build standard: a release stays on the platform linker by design
+([ADR 0006](adrs/adr-0006-rust-build-standard.md)), and its build steps assign
+`RUSTFLAGS` themselves.
 
 ### 21.1 Build job flow
 
@@ -1941,14 +1932,13 @@ build-and-package workflow, which selects a single platform job from
 conditional workflow-artefact upload.
 
 The workflow declares one job per platform, and each names its runner
-literally. The build standard's reachability contract proves which operating
-system every job executes on, and it accepts only a literal label or an exact
-`${{ matrix.<field> }}`. A runner supplied through `workflow_call` is
-unprovable by construction, so there is no `runner` input: a job-level `if`
-selects the job from `inputs.platform` and the others skip. The macOS job keeps
-one matrix row per architecture because the two need different hosts —
-`macos-15` is Apple silicon, and `macos-15-intel` is the only image that builds
-x86_64 natively — and each row runs only for the target the caller asked for.
+literally, as a label or an exact `${{ matrix.<field> }}`, so the file shows
+which operating system every job runs on. There is no `runner` input: a
+job-level `if` selects the job from `inputs.platform` and the others skip. The
+macOS job keeps one matrix row per architecture because the two need different
+hosts — `macos-15` is Apple silicon, and `macos-15-intel` is the only image
+that builds x86_64 natively — and each row runs only for the target the caller
+asked for.
 
 ```mermaid
 flowchart TD
