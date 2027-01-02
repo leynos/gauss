@@ -20,34 +20,19 @@ not satisfy the first commit gate. Verify the result with
 `rust-toolchain.toml` remains the stable build toolchain: compilation, Clippy,
 and Language Server Protocol (LSP) analysis all use that release. Formatting is
 the deliberate exception. `.rustfmt.toml` requires the formatter pinned by
-`tools/rustfmt-nightly/VERSION`, so `make fmt` and `make check-fmt` select
-`+nightly-2026-08-07` through the fixed `RUSTFMT_TOOLCHAIN` Make variable. The
-reachability contract refuses any workflow-level override of that variable, so
-a stale or ambient value cannot change the gate. Install the formatter on its
-own with:
+`tools/rustfmt-nightly/VERSION`, so `make fmt` and `make check-fmt` select the
+nightly named there through the fixed `RUSTFMT_TOOLCHAIN` Make variable.
+Install the formatter on its own with:
 
 ```sh
-rustup toolchain install nightly-2026-08-07 --profile minimal --component rustfmt
+rustup toolchain install "$(cat tools/rustfmt-nightly/VERSION)" \
+  --profile minimal --component rustfmt
 ```
 
 The formatter nightly is a named exception to the toolchain-pin policy
 (DF12-102), which asks that CI hardcode no dated nightly beyond the one in
-`rust-toolchain.toml`. Four sites state it: `tools/rustfmt-nightly/VERSION`
-(the source the provisioning scripts read), the `RUSTFMT_TOOLCHAIN` Make
-variable, the CI formatter-install step in `.github/workflows/ci.yml`, and the
-reachability contract's `RUSTFMT_TOOLCHAIN` constant. The contract accepts only
-the exact `rustup toolchain install` command for the pinned formatter, so CI
-cannot read the version file at run time without loosening that check; a test
-fails when the Makefile and `tools/rustfmt-nightly/VERSION` disagree. Change
-all four together, and update the pinned expectations in
-`tests/build_standard/ci_reachability_make_formatter_tests.rs` and
-`tests/build_standard/ci_reachability_make_tools_tests.rs`, which compare the
-Makefile's formatter command and the classifier against the pin.
-
-The reachability contract classifies the `uv` commands that a CI step reaches
-by their exact arguments. It does not read the Python scripts those commands
-run, so it cannot notice a script that is edited, missing, or that starts other
-commands. Review script changes as ordinary code.
+`rust-toolchain.toml`. One file states it, `tools/rustfmt-nightly/VERSION`: the
+`Makefile`, CI, the provisioning scripts and their tests read it from there.
 
 Run the required commit gates sequentially:
 
@@ -199,29 +184,6 @@ The toolchain components are installed from `rust-toolchain.toml`: `rustfmt`,
 `clippy` and `rust-analyzer` for the pinned stable compiler. Formatting
 additionally uses the pinned nightly formatter named by `RUSTFMT_TOOLCHAIN` in
 the `Makefile`.
-
-### CodeScene string-heavy arguments
-
-CodeScene's `String Heavy Function Arguments` factor flags a module when too
-many of its parameters are strings. The `tests/build_standard`
-workflow-contract modules are covered by
-[issue #257](https://github.com/leynos/gauss/issues/257). Two genuine parse
-boundaries now carry newtypes:
-
-- `MakeGoal` and `ModeSelector` in `ci_reachability_make.rs` are constructed
-  only by their parsers, so `MakeRequest` cannot carry an unreviewed goal or an
-  unresolved `MODE` value.
-- `RunnerLabel` in `ci_reachability_runner.rs` is constructed only from a
-  literal label, so host classification never re-validates a raw scalar.
-
-The remaining helpers take the text they parse: Makefile lines, argv tokens,
-YAML keys and rstest fixtures. The string is the domain there, and a wrapper
-around a slice or a line would add indirection without an invariant. Those
-modules are exempted per file in `.codescene/code-health-rules.json`, with
-`String Heavy Function Arguments` set to weight `0.0`. Each rule set names one
-path and records why, so a new module still reports the factor and a rename
-fails closed rather than widening the exemption silently. Reassess an exemption
-when its module gains a type that models the text it handles.
 
 ## Colour API migration
 
@@ -691,17 +653,10 @@ On Linux, install `mold` before building: the configuration names it, so a
 build without it fails at link time. For `x86_64-unknown-linux-gnu` and
 `aarch64-unknown-linux-gnu`, install `clang` too; `.cargo/config.toml` selects
 it as the linker. CI installs `mold` through `setup-rust`'s `install-mold`
-input. `tests/build_standard/contract.rs` holds the standard. It reads the
-configuration sources, the `make -n` output for development targets on Linux
-and macOS (each keeping the caller's own `RUSTFLAGS`) and for the release
-target on Linux. A workflow check covers the coverage exclusion. It also reads
-the `setup-rust` steps of CI workflows (each must pass `install-mold`), so a
-flag lost through a recipe or workflow edit fails there.
-`tests/build_standard/rust_flags.rs` checks that a `RUST_FLAGS` override on the
-`make` command line reaches every recipe that composes it. The decision is
-recorded in [ADR 0006](adrs/adr-0006-rust-build-standard.md). The contract runs
-`make -n`, so a direct `cargo test` needs GNU make on the `PATH`. It fails when
-`make` is missing instead of skipping, so a missing tool cannot read as a pass.
+input. The decision is recorded in
+[ADR 0006](adrs/adr-0006-rust-build-standard.md). Concordat's
+`rust-build-defaults` rule audits the standard across the estate; this
+repository no longer tests its own configuration text.
 
 ### Workspace packaging
 

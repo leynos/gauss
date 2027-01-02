@@ -143,10 +143,8 @@ INTERROGATE_TARGETS ?= scripts
 INTERROGATE_FLAGS ?= -vv --fail-under 100
 INTERROGATE ?= $(UV_ENV) $(UV) tool run --python 3.14 --from 'interrogate==$(INTERROGATE_VERSION)' interrogate
 
-# The build-standard contract classifies every command a CI step reaches, so the
-# recipe is the single reviewed `uv` route (see `is_interrogate`), and the gate
-# is its own target, run by its own CI step, rather than a prerequisite of
-# `lint`.
+# The gate is its own target, run by its own CI step, rather than a
+# prerequisite of `lint`.
 .PHONY: interrogate
 interrogate: ## Enforce complete Python docstring coverage
 	@$(INTERROGATE) $(INTERROGATE_FLAGS) $(INTERROGATE_TARGETS)
@@ -162,10 +160,11 @@ typecheck:
 
 # `.rustfmt.toml` uses nightly-only options, so the formatter runs on a pinned
 # nightly that is installed beside the build toolchain rather than replacing it.
-# Keep this value equal to `tools/rustfmt-nightly/VERSION`, which the
-# provisioning scripts read; a contract test enforces the match. The assignment
-# is immediate so an ambient environment value cannot change the gate.
-RUSTFMT_TOOLCHAIN := nightly-2026-08-07
+# `tools/rustfmt-nightly/VERSION` is the one place that names it; the
+# provisioning scripts and CI read it too. The assignment is immediate so an
+# ambient environment value cannot change the gate.
+RUSTFMT_VERSION_FILE := $(dir $(lastword $(MAKEFILE_LIST)))tools/rustfmt-nightly/VERSION
+RUSTFMT_TOOLCHAIN := $(or $(strip $(shell cat "$(RUSTFMT_VERSION_FILE)")),$(error $(RUSTFMT_VERSION_FILE) is missing or empty: it names the formatter nightly))
 
 fmt: ## Format Rust and Markdown sources
 	$(CARGO) +$(RUSTFMT_TOOLCHAIN) fmt --all

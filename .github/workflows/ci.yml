@@ -42,9 +42,11 @@ jobs:
         # `.rustfmt.toml` uses nightly-only options. Install the pinned nightly
         # beside the build toolchain; `make check-fmt` selects it explicitly so
         # the build toolchain in `rust-toolchain.toml` stays authoritative.
-        run: >-
-          rustup toolchain install nightly-2026-08-07 --profile minimal
-          --component rustfmt
+        run: |
+          toolchain="$(cat tools/rustfmt-nightly/VERSION)"
+          rustup toolchain install \
+            "${toolchain:?tools/rustfmt-nightly/VERSION is empty}" \
+            --profile minimal --component rustfmt
       - name: Format
         run: make check-fmt
       - name: Markdown lint

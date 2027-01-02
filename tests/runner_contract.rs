@@ -2,12 +2,6 @@
 
 use rstest::rstest;
 
-// The build standard's contract lives beside this one rather than in a target of
-// its own: `make check-integration-test-inventory` counts the integration-test
-// targets, and this repository consolidates them.
-#[path = "build_standard/contract.rs"]
-mod build_standard_contract;
-
 /// Exercises Unix build-tool scripts using capability-owned fake executables.
 #[cfg(unix)]
 #[path = "build_tools_contract/mod.rs"]
