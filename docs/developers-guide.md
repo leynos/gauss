@@ -690,3 +690,10 @@ requires a nightly toolchain and this repository pins the stable `1.99.1`
 (recorded 2026-09-29 on `1.92.0`; the reason, a stable pin, has not changed,
 and no measurement was taken on `1.99.1`). Revisit if the repository moves to a
 nightly pin; leynos/gauss#186 is investigating the toolchain.
+
+## Mutation testing
+
+`.github/workflows/mutation-testing.yml` runs cargo-mutants daily over what
+changed, and over everything when started by hand, through the shared
+`shared-actions` workflow. It is informational: a surviving mutant points at a
+test gap and blocks nothing.
