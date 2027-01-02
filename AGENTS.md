@@ -253,7 +253,8 @@ project:
     when `cargo-nextest` is not installed. The all-feature doctests then run
     separately with `RUSTDOC_FLAGS`. The recipe composes `RUSTFLAGS` from any
     inherited value, `-D warnings`, and the Linux `mold` linker flag. Use `make
-    fmt` (which runs `cargo +"$(cat tools/rustfmt-nightly/VERSION)" fmt --all`, then `mdtablefix`
+    fmt` (which runs
+    `cargo +"$(cat tools/rustfmt-nightly/VERSION)" fmt --all`, then `mdtablefix`
     and `markdownlint-cli2 --fix` on the Markdown files) to apply formatting
     fixes reported by the formatter check.
 - The authoritative lint tables, thresholds and suppression policy are
